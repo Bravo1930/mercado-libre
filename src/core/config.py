@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     MELI_AUTH_URL: str = "https://auth.mercadolibre.com.mx/authorization"
     MELI_SITE_ID: str = "MLM"
 
+    # 5b. IA Local Ollama (MELI GROWTH AI)
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    OLLAMA_MODEL: str = "llama3.2"
+    OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
+
     # 6. Almacenamiento
     STORAGE_DIR: Path = BASE_DIR / "storage"
     STORAGE_LABELS_DIR: Path = BASE_DIR / "storage" / "labels"
@@ -134,6 +139,20 @@ class Settings(BaseSettings):
             if any(m in self.INTERNAL_API_KEY.lower() for m in default_markers):
                 raise ValueError(
                     "VULNERABILIDAD CRÍTICA EN PRODUCCIÓN: 'INTERNAL_API_KEY' debe ser configurada con un secreto productivo."
+                )
+            if any(m in self.MELI_APP_ID.lower() for m in default_markers) or any(
+                m in self.MELI_CLIENT_SECRET.lower() for m in default_markers
+            ):
+                raise ValueError(
+                    "VULNERABILIDAD CRÍTICA EN PRODUCCIÓN: 'MELI_APP_ID' y 'MELI_CLIENT_SECRET' deben ser credenciales reales."
+                )
+            if any(m in self.POSTGRES_PASSWORD.lower() for m in default_markers):
+                raise ValueError(
+                    "VULNERABILIDAD CRÍTICA EN PRODUCCIÓN: 'POSTGRES_PASSWORD' no puede usar la contraseña dev por defecto."
+                )
+            if not self.MELI_REDIRECT_URI.lower().startswith("https://"):
+                raise ValueError(
+                    "VULNERABILIDAD CRÍTICA EN PRODUCCIÓN: 'MELI_REDIRECT_URI' debe utilizar HTTPS."
                 )
         return self
 

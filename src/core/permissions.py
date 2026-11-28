@@ -33,6 +33,7 @@ class ModuleEnum(str, Enum):
     SUPPLIERS = "suppliers"
     SETTINGS = "settings"
     AUDIT = "audit"
+    APPROVAL_CENTER = "approval_center"
 
 
 class ActionEnum(str, Enum):
@@ -45,6 +46,11 @@ class ActionEnum(str, Enum):
     MANAGE = "manage"
     EXPORT = "export"
     PRINT_LABEL = "print_label"
+    APPROVE = "approve"
+    REJECT = "reject"
+    MODIFY = "modify"
+    EXECUTE = "execute"
+    RECOVER = "recover"
 
 
 # Módulos privados y confidenciales que requieren pertenencia explícita a la empresa
@@ -56,6 +62,7 @@ PRIVATE_COMPANY_MODULES: set[str] = {
     ModuleEnum.SETTINGS.value,
     ModuleEnum.INVENTORY.value,
     ModuleEnum.COMMERCIAL.value,
+    ModuleEnum.APPROVAL_CENTER.value,
 }
 
 # Matriz base de permisos por defecto para cada rol
@@ -138,6 +145,7 @@ ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
         "settings:read",
         "settings:update",
         "audit:read",
+        "approval_center:manage",
     },
     RoleEnum.DIRECTOR.value: {
         "companies:read",
@@ -165,6 +173,13 @@ ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
         "suppliers:read",
         "suppliers:purchase_orders",
         "audit:read",
+        "approval_center:read",
+        "approval_center:create",
+        "approval_center:approve",
+        "approval_center:reject",
+        "approval_center:modify",
+        "approval_center:execute",
+        "approval_center:recover",
     },
     RoleEnum.OPERATOR.value: {
         "companies:read",
@@ -181,6 +196,8 @@ ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
         "logistics:print_label",
         "logistics:update",
         "suppliers:read",
+        "approval_center:read",
+        "approval_center:create",
     },
     RoleEnum.WAREHOUSE_MANAGER.value: {
         "companies:read",
@@ -201,6 +218,8 @@ ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
         "logistics:update",
         "suppliers:read",
         "suppliers:purchase_orders",
+        "approval_center:read",
+        "approval_center:create",
     },
     RoleEnum.FINANCIAL_MANAGER.value: {
         "companies:read",
@@ -216,6 +235,10 @@ ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
         "finance:audit_sat",
         "suppliers:read",
         "suppliers:purchase_orders",
+        "approval_center:read",
+        "approval_center:create",
+        "approval_center:approve",
+        "approval_center:reject",
     },
     RoleEnum.VIEWER.value: {
         "companies:read",
@@ -224,6 +247,7 @@ ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
         "orders:read",
         "logistics:read",
         "suppliers:read",
+        "approval_center:read",
     },
 }
 

@@ -12,6 +12,7 @@ import { initSearchModal } from './components/search_modal.js';
 // Vistas
 import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
+import { renderGrowthDashboard } from './views/growth_dashboard.js';
 import { renderOrders } from './views/orders.js';
 import { renderProducts } from './views/products.js';
 import { renderInventory } from './views/inventory.js';
@@ -20,6 +21,13 @@ import { renderLabels } from './views/labels.js';
 import { renderShipments } from './views/shipments.js';
 import { renderPromotions } from './views/promotions.js';
 import { renderPricing } from './views/pricing.js';
+import { renderCompetitiveIntelligence } from './views/competitive_intelligence.js';
+import { renderListingOptimizer } from './views/listing_optimizer.js';
+import { renderPricingEngine } from './views/pricing_engine.js';
+import { renderSalesOpportunities } from './views/sales_opportunities.js';
+import { renderAdvertisingAnalytics } from './views/advertising_analytics.js';
+import { renderAiAgent } from './views/ai_agent.js';
+import { renderApprovalCenter } from './views/approval_center.js';
 import { renderFinances } from './views/finances.js';
 import { renderPurchases } from './views/purchases.js';
 import { renderSuppliers } from './views/suppliers.js';
@@ -36,6 +44,7 @@ import { renderProfile } from './views/profile.js';
 const routes = {
   login: renderLogin,
   dashboard: renderDashboard,
+  growth_dashboard: renderGrowthDashboard,
   orders: renderOrders,
   products: renderProducts,
   inventory: renderInventory,
@@ -44,6 +53,13 @@ const routes = {
   shipments: renderShipments,
   promotions: renderPromotions,
   pricing: renderPricing,
+  competitive: renderCompetitiveIntelligence,
+  optimizer: renderListingOptimizer,
+  pricing_engine: renderPricingEngine,
+  opportunities: renderSalesOpportunities,
+  ads_analytics: renderAdvertisingAnalytics,
+  ai_agent: renderAiAgent,
+  approval_center: renderApprovalCenter,
   finances: renderFinances,
   purchases: renderPurchases,
   suppliers: renderSuppliers,

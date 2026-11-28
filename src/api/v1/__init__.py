@@ -26,6 +26,15 @@ from src.api.v1.tabular import router as tabular_router
 from src.api.v1.users import router as users_router
 from src.api.v1.warehouses import router as warehouses_router
 from src.api.v1.webhooks import router as webhooks_router
+from src.growth.api.advertising_analytics import router as growth_ads_router
+from src.growth.api.ai_agent import router as growth_ai_agent_router
+from src.growth.api.approval_center import router as growth_approval_center_router
+from src.growth.api.competitive_intelligence import router as growth_competitive_router
+from src.growth.api.growth_dashboard import router as growth_dashboard_router
+from src.growth.api.listing_optimizer import router as growth_optimizer_router
+from src.growth.api.meli_integration import router as growth_meli_router
+from src.growth.api.pricing_engine import router as growth_pricing_router
+from src.growth.api.sales_opportunities import router as growth_opportunities_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 
@@ -54,3 +63,12 @@ api_v1_router.include_router(audit_router)
 api_v1_router.include_router(webhooks_router)
 api_v1_router.include_router(system_security_router)
 api_v1_router.include_router(saas_router)
+api_v1_router.include_router(growth_meli_router)
+api_v1_router.include_router(growth_competitive_router)
+api_v1_router.include_router(growth_optimizer_router)
+api_v1_router.include_router(growth_pricing_router)
+api_v1_router.include_router(growth_opportunities_router)
+api_v1_router.include_router(growth_ads_router)
+api_v1_router.include_router(growth_ai_agent_router)
+api_v1_router.include_router(growth_approval_center_router)
+api_v1_router.include_router(growth_dashboard_router)

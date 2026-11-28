@@ -8,6 +8,7 @@ import { icons } from "../icons.js";
 
 export const NAV_ITEMS = [
   { id: "dashboard", label: "Inicio", icon: "home" },
+  { id: "growth_dashboard", label: "Growth Control", icon: "growth_dashboard", badge: "EXEC" },
   { id: "orders", label: "Ventas", icon: "orders" },
   { id: "products", label: "Productos", icon: "products" },
   { id: "inventory", label: "Inventario", icon: "inventory" },
@@ -16,6 +17,13 @@ export const NAV_ITEMS = [
   { id: "shipments", label: "Envíos", icon: "shipments" },
   { id: "promotions", label: "Promociones", icon: "promotions" },
   { id: "pricing", label: "Precios", icon: "pricing" },
+  { id: "competitive", label: "Inteligencia Comp.", icon: "competitive", badge: "MLM" },
+  { id: "optimizer", label: "Listing Optimizer", icon: "optimizer", badge: "IA" },
+  { id: "pricing_engine", label: "Pricing Engine", icon: "pricing_engine", badge: "ROI" },
+  { id: "opportunities", label: "Oportunidades Venta", icon: "opportunities", badge: "TOP20" },
+  { id: "ads_analytics", label: "Advertising Analytics", icon: "ads_analytics", badge: "ADS" },
+  { id: "ai_agent", label: "AI Agent (Ollama)", icon: "ai_agent", badge: "LLM" },
+  { id: "approval_center", label: "Approval Center", icon: "approval_center", badge: "AUTH" },
   { id: "finances", label: "Finanzas", icon: "finances" },
   { id: "purchases", label: "Compras", icon: "purchases" },
   { id: "suppliers", label: "Proveedores", icon: "suppliers" },
