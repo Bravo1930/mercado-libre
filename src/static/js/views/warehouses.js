@@ -14,6 +14,14 @@ export function renderWarehousesView() {
   container.className = "space-y-6 animate-fade-in";
 
   let activeTab = "warehouses"; // "warehouses" | "transfers" | "counts"
+  // Fix 19 (2026-11-28): el fix 18 añadió los USOS de `viewSeq` (token de
+  // generación del render) pero nunca lo DECLARÓ. `++viewSeq` sobre una
+  // variable no declarada lanza `ReferenceError: viewSeq is not defined` en
+  // módulos ES (modo estricto) y rompe las TRES pestañas: el contenido queda
+  // vacío porque el render muere en su primera línea y el fetch ni siquiera
+  // arranca (reproducido con el warehouses.js real en jsdom+Node). El token
+  // vive por instancia de vista, junto a activeTab.
+  let viewSeq = 0;
   // Fix 18 (2026-11-28): token de generación del render. Las tres pestañas
   // cargan con await; si el usuario cambia de pestaña mientras el fetch
   // sigue en vuelo, la respuesta vieja llegaba después y escribía innerHTML
@@ -673,6 +681,12 @@ export function renderWarehousesView() {
 // valor de retorno; renderWarehousesView() no recibe argumentos y devuelve el elemento.
 export function renderWarehouses(container) {
   const el = renderWarehousesView();
-  if (container) container.appendChild(el);
+  if (container) {
+    // Fix 19 (2026-11-28): antes la vista solo se AÑADÍA tras el
+    // "Cargando módulo..." que app.js pone en el contenedor, y el marcador
+    // quedaba visible siempre encima de la vista. Se limpia primero.
+    container.innerHTML = "";
+    container.appendChild(el);
+  }
   return el;
 }

@@ -257,11 +257,17 @@ async function loadAutomationData() {
     `<div class="card p-8 text-center text-rose-600 text-xs font-semibold">No se pudo cargar esta sección: ${msg}</div>`;
 
   // KPIs necesita config Y stats; sin alguno, error explícito en vez del
-  // esqueleto "Cargando métricas..." eterno.
+  // esqueleto "Cargando métricas..." eterno. Fix 19 (2026-11-28): el error
+  // incluye QUÉ llamada falló y su mensaje (antes era genérico y el detalle
+  // solo vivía 4 s en un toast), para que el fallo sea diagnosticable en
+  // vivo sin adivinar si fue configuración o métricas.
   if (automationStats && automationConfig) renderKPIs();
   else {
     const kpiEl = document.getElementById('automation-kpi-cards');
-    if (kpiEl) kpiEl.innerHTML = sectionError('métricas del motor no disponibles');
+    if (kpiEl) {
+      const why = failed.map(([name, reason]) => `${name}: ${reason?.message || reason}`).join(' | ');
+      kpiEl.innerHTML = sectionError(`métricas del motor no disponibles${why ? ` (falló: ${why})` : ''}`);
+    }
   }
   if (automationConfig) { renderModuleModes(); updateKillSwitchUI(); }
   if (rulesR.status === 'fulfilled') renderRules();

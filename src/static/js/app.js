@@ -1,4 +1,4 @@
-/* ERP BUILD: fix18-20261128 (src/core/build.py) — si este marcador NO aparece
+/* ERP BUILD: fix19-20261128 (src/core/build.py) — si este marcador NO aparece
    al descargar /static/js/app.js, el proceso en vivo sirve código viejo. */
 /**
  * Aplicación SPA Principal del ERP Mercado Libre México

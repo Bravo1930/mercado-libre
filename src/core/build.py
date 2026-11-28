@@ -12,4 +12,4 @@ reutilice el JS de un build anterior.
 REGLA: subir BUILD_ID en cada fix que cambie frontend o backend.
 """
 
-BUILD_ID = "fix18-20261128"
+BUILD_ID = "fix19-20261128"

@@ -12,6 +12,7 @@ from typing import Any
 import uuid
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import EntityNotFoundException, ValidationException
@@ -71,7 +72,25 @@ class AutomationEngineService:
                 max_retries_default=3,
             )
             session.add(config)
-            await session.flush()
+            try:
+                await session.flush()
+            except IntegrityError:
+                # Fix 19 (2026-11-28): el frontend dispara /automation/config
+                # y /automation/stats EN PARALELO (Promise.allSettled) y AMBOS
+                # llaman aquí. Si la fila aún no existe, los dos hacen
+                # SELECT (vacío) e INSERT a la vez y uno muere con
+                # UniqueViolation sobre ix_automation_configs_company_id
+                # (reproducido: 30/30 ráfagas pierden una de las dos
+                # llamadas en Postgres). La fila ya existe —la creó la otra
+                # petición— así que se descarta el INSERT fallido y se
+                # relee. Sin esto, la sección de métricas del ECA muestra
+                # "métricas del motor no disponibles" en cada primera carga.
+                # Seguro en todos los llamadores actuales: se invoca antes
+                # de cualquier otro cambio pendiente en la sesión.
+                await session.rollback()
+                config = (await session.execute(stmt)).scalar_one_or_none()
+                if config is None:
+                    raise
         return config
 
     async def update_config(
