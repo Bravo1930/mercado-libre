@@ -14,6 +14,12 @@ export function renderWarehousesView() {
   container.className = "space-y-6 animate-fade-in";
 
   let activeTab = "warehouses"; // "warehouses" | "transfers" | "counts"
+  // Fix 18 (2026-11-28): token de generación del render. Las tres pestañas
+  // cargan con await; si el usuario cambia de pestaña mientras el fetch
+  // sigue en vuelo, la respuesta vieja llegaba después y escribía innerHTML
+  // sobre un elemento que ya no existe ("Cannot set properties of null
+  // (setting 'innerHTML')" en Transferencias). Cada render captura su token
+  // y aborta si ya no es el vigente.
 
   container.innerHTML = `
     <!-- Encabezado de Sección -->
@@ -107,6 +113,7 @@ export function renderWarehousesView() {
   // PESTAÑA 1: ALMACENES
   // ==========================================
   async function renderWarehousesTab() {
+    const seq = ++viewSeq;
     contentContainer.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="warehouses-cards-grid">
         <div class="col-span-full py-12 text-center text-slate-400">
@@ -117,8 +124,10 @@ export function renderWarehousesView() {
 
     try {
       const data = await api.get("/warehouses");
+      if (seq !== viewSeq) return; // ya no es la pestaña vigente
       const items = data.items || [];
       const grid = contentContainer.querySelector("#warehouses-cards-grid");
+      if (!grid) return;
 
       if (items.length === 0) {
         grid.innerHTML = `
@@ -170,6 +179,7 @@ export function renderWarehousesView() {
       }).join("");
 
     } catch (err) {
+      if (seq !== viewSeq) return; // ya no es la pestaña vigente
       contentContainer.innerHTML = `<div class="p-8 text-center text-red-600 font-semibold">${err.message}</div>`;
     }
   }
@@ -239,6 +249,7 @@ export function renderWarehousesView() {
   // PESTAÑA 2: TRANSFERENCIAS ENTRE ALMACENES
   // ==========================================
   async function renderTransfersTab() {
+    const seq = ++viewSeq;
     contentContainer.innerHTML = `
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between">
@@ -270,8 +281,10 @@ export function renderWarehousesView() {
 
     try {
       const data = await api.get("/warehouses/transfers/list");
+      if (seq !== viewSeq) return; // ya no es la pestaña vigente
       const items = data.items || [];
       const tbody = contentContainer.querySelector("#transfers-table-tbody");
+      if (!tbody) return;
 
       if (items.length === 0) {
         tbody.innerHTML = `
@@ -318,6 +331,7 @@ export function renderWarehousesView() {
       });
 
     } catch (err) {
+      if (seq !== viewSeq) return; // ya no es la pestaña vigente
       contentContainer.innerHTML = `<div class="p-8 text-center text-red-600 font-semibold">${err.message}</div>`;
     }
   }
@@ -467,6 +481,7 @@ export function renderWarehousesView() {
   // PESTAÑA 3: CONTEOS FÍSICOS Y AUDITORÍA
   // ==========================================
   async function renderCountsTab() {
+    const seq = ++viewSeq;
     contentContainer.innerHTML = `
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between">
@@ -498,8 +513,10 @@ export function renderWarehousesView() {
 
     try {
       const data = await api.get("/warehouses/counts/list");
+      if (seq !== viewSeq) return; // ya no es la pestaña vigente
       const items = data.items || [];
       const tbody = contentContainer.querySelector("#counts-table-tbody");
+      if (!tbody) return;
 
       if (items.length === 0) {
         tbody.innerHTML = `
@@ -543,6 +560,7 @@ export function renderWarehousesView() {
       });
 
     } catch (err) {
+      if (seq !== viewSeq) return; // ya no es la pestaña vigente
       contentContainer.innerHTML = `<div class="p-8 text-center text-red-600 font-semibold">${err.message}</div>`;
     }
   }

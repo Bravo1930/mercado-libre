@@ -61,7 +61,12 @@ class ApiClient {
         }
         
         const message = errData.error || errData.message || errData.detail || "Error en la operación";
-        throw new Error(message);
+        // Fix 18 (2026-11-28): adjuntar el status HTTP al error. Las vistas
+        // detectaban el 403 por el texto ("Acceso denegado") y eso es frágil;
+        // ahora pueden comprobar err.status === 403 directamente.
+        const error = new Error(message);
+        error.status = response.status;
+        throw error;
       }
 
       // 204 No Content

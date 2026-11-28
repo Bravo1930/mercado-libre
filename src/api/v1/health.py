@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 
+from src.core.build import BUILD_ID
 from src.core.config import get_settings
 from src.core.database import check_database_connection
 from src.core.redis import check_redis_connection
@@ -44,6 +45,10 @@ async def health_check(response: Response) -> dict[str, Any]:
 
     return {
         "status": "healthy" if all_healthy else "degraded",
+        # Fix 18: identifica el código que sirve realmente el proceso en
+        # vivo. Si tras aplicar un fix el build_id no cambia, el proceso
+        # viejo sigue corriendo (puerto ocupado) y hay que matarlo primero.
+        "build_id": BUILD_ID,
         "environment": settings.ENVIRONMENT,
         "node_name": settings.NODE_NAME,
         "timestamp": datetime.now(timezone.utc).isoformat(),

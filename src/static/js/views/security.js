@@ -130,7 +130,9 @@ export async function renderSecurity(container) {
       // Propietario de Plataforma / Administrador SaaS. Un company_admin
       // recibe 403 y antes el panel se quedaba en "Cargando..." para
       // siempre; ahora se muestra el motivo en el propio panel.
-      if (String(err.message || '').includes('Acceso denegado')) {
+      // Fix 18: detectar el 403 por err.status (api.js lo adjunta) en vez
+      // de solo por el texto del mensaje, que es frágil.
+      if (err.status === 403 || String(err.message || '').includes('Acceso denegado')) {
         const backupsTbody = document.getElementById('backups-tbody');
         if (backupsTbody) backupsTbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-amber-700">Acceso restringido: los respaldos y el monitoreo SIEM son solo para administradores de la plataforma SaaS.</td></tr>';
         const eventsTbody = document.getElementById('security-events-tbody');

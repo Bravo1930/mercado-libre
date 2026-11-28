@@ -1025,11 +1025,16 @@ async function openPublishModal(product) {
   // LED.S120.20CM tiene categoría "Lámparas" y category_code vacío, por
   // eso el campo "ID de Categoría MeLi" venía vacío y nunca aparecían los
   // atributos requeridos de su categoría.
+  // Fix 18: la comparación es normalizada (minúsculas, sin espacios) y
+  // acepta también "Lámparas de Pared" (el nombre oficial de MLM171805
+  // en MeLi); con la comparación exacta anterior bastaba que la categoría
+  // viniera con otra capitalización para que el campo quedara vacío.
   const CATEGORY_ID_BY_NAME = {
-    "Lámparas": "MLM171805",
+    "lámparas": "MLM171805",
+    "lámparas de pared": "MLM171805",
   };
   const resolvedCategoryId = product.category_code
-    || CATEGORY_ID_BY_NAME[(product.category || "").trim()]
+    || CATEGORY_ID_BY_NAME[(product.category || "").trim().toLowerCase()]
     || "";
 
   const content = `

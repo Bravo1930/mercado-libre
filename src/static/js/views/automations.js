@@ -232,32 +232,61 @@ export async function renderAutomations(container) {
 }
 
 async function loadAutomationData() {
-  try {
-    // Fix 17 (2026-11-28): las rutas van SIN el prefijo /api/v1 porque el
-    // cliente api.js ya lo antepone (BASE_URL). Con el prefijo duplicado
-    // las llamadas iban a /api/v1/api/v1/automation/... y devolvían 404,
-    // así que el panel se quedaba en "Cargando..." para siempre.
-    const [cfg, stats, rules, execs] = await Promise.all([
-      api.get('/automation/config'),
-      api.get('/automation/stats'),
-      api.get('/automation/rules'),
-      api.get('/automation/executions?limit=30'),
-    ]);
+  // Fix 18 (2026-11-28): antes era un Promise.all — si UNA de las 4
+  // llamadas fallaba, todo el panel quedaba en "Cargando..." para siempre
+  // (las 4 secciones dependen de este único await). Ahora cada sección
+  // carga o muestra su propio error, y las que sí respondieron se ven.
+  const [cfgR, statsR, rulesR, execsR] = await Promise.allSettled([
+    api.get('/automation/config'),
+    api.get('/automation/stats'),
+    api.get('/automation/rules'),
+    api.get('/automation/executions?limit=30'),
+  ]);
 
-    automationConfig = cfg;
-    automationStats = stats;
-    automationRules = rules;
-    automationExecutions = execs;
+  const failed = [];
+  if (cfgR.status === 'fulfilled') automationConfig = cfgR.value;
+  else failed.push(['configuración', cfgR.reason]);
+  if (statsR.status === 'fulfilled') automationStats = statsR.value;
+  else failed.push(['métricas', statsR.reason]);
+  if (rulesR.status === 'fulfilled') automationRules = rulesR.value;
+  else failed.push(['reglas', rulesR.reason]);
+  if (execsR.status === 'fulfilled') automationExecutions = execsR.value;
+  else failed.push(['ejecuciones', execsR.reason]);
 
-    renderKPIs();
-    renderModuleModes();
-    renderRules();
-    renderApprovals();
-    renderExecutions();
-    updateKillSwitchUI();
-  } catch (err) {
-    console.error('Error al cargar datos del motor de automatización:', err);
-    showToast('Error cargando automatizaciones: ' + err.message, 'error');
+  const sectionError = (msg) =>
+    `<div class="card p-8 text-center text-rose-600 text-xs font-semibold">No se pudo cargar esta sección: ${msg}</div>`;
+
+  // KPIs necesita config Y stats; sin alguno, error explícito en vez del
+  // esqueleto "Cargando métricas..." eterno.
+  if (automationStats && automationConfig) renderKPIs();
+  else {
+    const kpiEl = document.getElementById('automation-kpi-cards');
+    if (kpiEl) kpiEl.innerHTML = sectionError('métricas del motor no disponibles');
+  }
+  if (automationConfig) { renderModuleModes(); updateKillSwitchUI(); }
+  if (rulesR.status === 'fulfilled') renderRules();
+  else {
+    const rulesEl = document.getElementById('rules-list-container');
+    if (rulesEl) rulesEl.innerHTML = sectionError('reglas no disponibles');
+  }
+  // Las aprobaciones se derivan de las ejecuciones: solo se renderizan si
+  // las ejecuciones cargaron; si no, error explícito en vez de un falso
+  // "No hay acciones pendientes".
+  if (execsR.status === 'fulfilled') renderApprovals();
+  else {
+    const apprEl = document.getElementById('approvals-list-container');
+    if (apprEl) apprEl.innerHTML = sectionError('aprobaciones no disponibles');
+  }
+  if (execsR.status === 'fulfilled') renderExecutions();
+  else {
+    const execEl = document.getElementById('executions-tbody');
+    if (execEl) execEl.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600 text-xs font-semibold">No se pudo cargar el historial de ejecuciones.</td></tr>`;
+  }
+
+  if (failed.length) {
+    const detail = failed.map(([name, reason]) => `${name}: ${reason?.message || reason}`).join(' | ');
+    console.error('Error al cargar datos del motor de automatización:', detail);
+    showToast('Error cargando automatizaciones: ' + detail, 'error');
   }
 }
 

@@ -26,6 +26,21 @@ setup_logging()
 logger = get_logger("main")
 
 
+class NoCacheStaticFiles(StaticFiles):
+    """Archivos estáticos sin caché (solo fuera de producción).
+
+    Fix 18 (2026-11-28): Starlette sirve los estáticos con Last-Modified y
+    el navegador puede reutilizar el JS de un build anterior; combinado con
+    un proceso viejo en el puerto, eso hizo que el fix 17 pareciera no
+    aplicado. Con no-store cada recarga baja el JS que el proceso sirve.
+    """
+
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        return response
+
+
 async def _ensure_database_schema() -> None:
     """Crea las tablas que falten en la base de datos (idempotente).
 
@@ -197,7 +212,14 @@ def create_app() -> FastAPI:
 
     static_dir = Path(__file__).resolve().parent / "static"
     if static_dir.exists():
-        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+        # Fix 18 (2026-11-28): fuera de producción el JS/CSS de la SPA se
+        # sirve con Cache-Control: no-store. Un JS viejo cacheado se ve
+        # exactamente igual que un fix no aplicado y ya costó un ciclo de
+        # verificación entero con el fix 17.
+        if settings.ENVIRONMENT != "production":
+            app.mount("/static", NoCacheStaticFiles(directory=str(static_dir)), name="static")
+        else:
+            app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     # Endpoint de Métricas Prometheus
     app.add_api_route("/metrics", metrics_endpoint, methods=["GET"], tags=["Monitoreo"], include_in_schema=False)

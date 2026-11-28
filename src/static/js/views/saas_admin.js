@@ -118,7 +118,9 @@ export async function renderSaaSAdmin(container) {
       // Propietario de Plataforma / Administrador SaaS. Un company_admin
       // recibe 403 y antes el panel se quedaba en "Cargando..." para
       // siempre; ahora se muestra el motivo en el propio panel.
-      if (String(err.message || '').includes('Acceso denegado')) {
+      // Fix 18: detectar el 403 por err.status (api.js lo adjunta) en vez
+      // de solo por el texto del mensaje, que es frágil.
+      if (err.status === 403 || String(err.message || '').includes('Acceso denegado')) {
         const grid = document.getElementById('saas-plans-grid');
         if (grid) grid.innerHTML = '<div class="p-8 text-center text-amber-700 bg-amber-50 rounded-xl border border-amber-200">Acceso restringido: este panel es solo para administradores de la plataforma SaaS. Tu usuario es administrador de empresa; usa tu suscripción desde tu empresa.</div>';
         const tbody = document.getElementById('tenants-tbody');
