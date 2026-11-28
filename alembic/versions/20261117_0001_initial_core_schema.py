@@ -69,6 +69,25 @@ def upgrade() -> None:
     op.create_index(op.f('ix_users_email'), 'users', ['email'], unique=True)
     op.create_index('ix_users_tenant_role', 'users', ['tenant_id', 'role'], unique=False)
 
+    # 3b. Asociación Usuarios <-> Empresas (Fix 17, 2026-11-28: la migración
+    # 0002 hace ALTER TABLE sobre company_users, pero la 0001 nunca la
+    # creaba, así que `alembic upgrade head` desde cero fallaba en 0002 con
+    # "no such table: company_users". Solo las columnas base: role,
+    # permissions_json, restricted_modules_json e is_active las añade 0002.)
+    op.create_table(
+        'company_users',
+        sa.Column('id', sa.UUID(), nullable=False),
+        sa.Column('user_id', sa.UUID(), nullable=False),
+        sa.Column('company_id', sa.UUID(), nullable=False),
+        sa.Column('role_override', sa.String(length=50), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+        sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+        sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_company_users_user_id_users'), ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(['company_id'], ['companies.id'], name=op.f('fk_company_users_company_id_companies'), ondelete='CASCADE'),
+        sa.PrimaryKeyConstraint('id', name=op.f('pk_company_users'))
+    )
+    op.create_index('ix_company_users_user_company', 'company_users', ['user_id', 'company_id'], unique=True)
+
     # 4. Cuentas Mercado Libre
     op.create_table(
         'meli_accounts',
@@ -405,6 +424,7 @@ def downgrade() -> None:
     op.drop_table('product_variants')
     op.drop_table('products')
     op.drop_table('meli_accounts')
+    op.drop_table('company_users')
     op.drop_table('users')
     op.drop_table('companies')
     op.drop_table('tenants')

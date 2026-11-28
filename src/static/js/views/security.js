@@ -126,6 +126,16 @@ export async function renderSecurity(container) {
       const backupsRes = await api.get('/system/backups/list');
       renderBackups(backupsRes || []);
     } catch (err) {
+      // Fix 17 (2026-11-28): los endpoints /system/* son solo para
+      // Propietario de Plataforma / Administrador SaaS. Un company_admin
+      // recibe 403 y antes el panel se quedaba en "Cargando..." para
+      // siempre; ahora se muestra el motivo en el propio panel.
+      if (String(err.message || '').includes('Acceso denegado')) {
+        const backupsTbody = document.getElementById('backups-tbody');
+        if (backupsTbody) backupsTbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-amber-700">Acceso restringido: los respaldos y el monitoreo SIEM son solo para administradores de la plataforma SaaS.</td></tr>';
+        const eventsTbody = document.getElementById('security-events-tbody');
+        if (eventsTbody) eventsTbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-amber-700">Acceso restringido: solo administradores de la plataforma SaaS.</td></tr>';
+      }
       showToast('Error cargando información de seguridad: ' + err.message, 'error');
     }
   }

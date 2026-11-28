@@ -181,8 +181,17 @@ class GrowthMeliWebhookService:
         x_signature: str | None = None,
         x_request_id: str | None = None,
         query_data_id: str | None = None,
+        raw_body: bytes | None = None,
     ) -> WebhookIngestResult:
-        """Valida firma, asegura idempotencia y almacena el evento listo para procesado asíncrono."""
+        """Valida firma, asegura idempotencia y almacena el evento listo para procesado asíncrono.
+
+        Fix 17 (2026-11-28): se acepta ``raw_body`` (cuerpo crudo tal como
+        llegó de MeLi). La verificación HMAC oficial usa el manifiesto
+        id/request-id/ts y no el cuerpo, pero el cuerpo crudo se guarda
+        como hash SHA-256 en ``headers_meta`` para auditoría y para
+        re-verificación futura. Sin este parámetro la llamada con
+        ``raw_body=...`` fallaba con TypeError.
+        """
         sig_ok = self.verify_signature(
             x_signature=x_signature,
             x_request_id=x_request_id,
@@ -235,6 +244,11 @@ class GrowthMeliWebhookService:
             headers_meta={
                 "x_request_id": x_request_id,
                 "x_signature_present": bool(x_signature),
+                **(
+                    {"raw_body_sha256": hashlib.sha256(raw_body).hexdigest()}
+                    if raw_body
+                    else {}
+                ),
             },
         )
         db.add(event)

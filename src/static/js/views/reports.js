@@ -246,11 +246,15 @@ async function exportProductsCsv() {
 
     const headers = ['ID Producto', 'Titulo Publicacion', 'Marca', 'SKU Primario', 'Estatus', 'Fecha Alta'];
     const rows = products.map((p) => {
+      // Fix 17 (2026-11-28): la API /products devuelve name y
+      // variants[].sku, no title/sku_code (mismo error que en Precios):
+      // el CSV salía con el título vacío y sin SKU.
+      const primarySku = (p.variants && p.variants.length > 0 && p.variants[0].sku) || '';
       return [
         `"${p.id}"`,
-        `"${(p.title || '').replace(/"/g, '""')}"`,
+        `"${(p.name || '').replace(/"/g, '""')}"`,
         `"${p.brand || ''}"`,
-        `"${p.sku_code || ''}"`,
+        `"${primarySku}"`,
         p.is_active ? '"Activo"' : '"Inactivo"',
         `"${new Date(p.created_at).toISOString().slice(0, 10)}"`,
       ].join(',');

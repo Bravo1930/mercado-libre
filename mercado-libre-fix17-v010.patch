@@ -1,0 +1,996 @@
+diff --git a/alembic/versions/20261117_0001_initial_core_schema.py b/alembic/versions/20261117_0001_initial_core_schema.py
+index 8794c41..0469db1 100644
+--- a/alembic/versions/20261117_0001_initial_core_schema.py
++++ b/alembic/versions/20261117_0001_initial_core_schema.py
+@@ -69,6 +69,25 @@ def upgrade() -> None:
+     op.create_index(op.f('ix_users_email'), 'users', ['email'], unique=True)
+     op.create_index('ix_users_tenant_role', 'users', ['tenant_id', 'role'], unique=False)
+ 
++    # 3b. Asociación Usuarios <-> Empresas (Fix 17, 2026-11-28: la migración
++    # 0002 hace ALTER TABLE sobre company_users, pero la 0001 nunca la
++    # creaba, así que `alembic upgrade head` desde cero fallaba en 0002 con
++    # "no such table: company_users". Solo las columnas base: role,
++    # permissions_json, restricted_modules_json e is_active las añade 0002.)
++    op.create_table(
++        'company_users',
++        sa.Column('id', sa.UUID(), nullable=False),
++        sa.Column('user_id', sa.UUID(), nullable=False),
++        sa.Column('company_id', sa.UUID(), nullable=False),
++        sa.Column('role_override', sa.String(length=50), nullable=True),
++        sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
++        sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
++        sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_company_users_user_id_users'), ondelete='CASCADE'),
++        sa.ForeignKeyConstraint(['company_id'], ['companies.id'], name=op.f('fk_company_users_company_id_companies'), ondelete='CASCADE'),
++        sa.PrimaryKeyConstraint('id', name=op.f('pk_company_users'))
++    )
++    op.create_index('ix_company_users_user_company', 'company_users', ['user_id', 'company_id'], unique=True)
++
+     # 4. Cuentas Mercado Libre
+     op.create_table(
+         'meli_accounts',
+@@ -405,6 +424,7 @@ def downgrade() -> None:
+     op.drop_table('product_variants')
+     op.drop_table('products')
+     op.drop_table('meli_accounts')
++    op.drop_table('company_users')
+     op.drop_table('users')
+     op.drop_table('companies')
+     op.drop_table('tenants')
+diff --git a/alembic/versions/20261118_0002_auth_sessions_and_permissions.py b/alembic/versions/20261118_0002_auth_sessions_and_permissions.py
+index 1747225..a8e3268 100644
+--- a/alembic/versions/20261118_0002_auth_sessions_and_permissions.py
++++ b/alembic/versions/20261118_0002_auth_sessions_and_permissions.py
+@@ -66,11 +66,16 @@ def upgrade() -> None:
+     op.create_index('ix_pwd_reset_active', 'password_reset_tokens', ['token_hash', 'is_used', 'expires_at'])
+ 
+     # 5. Permitir company_id nullable en audit_logs para registrar eventos de autenticación
+-    op.alter_column('audit_logs', 'company_id', existing_type=sa.UUID(), nullable=True)
++    # Fix 17 (2026-11-28): usar batch_alter_table porque SQLite (base de
++    # desarrollo local) no soporta ALTER COLUMN directo ("near ALTER:
++    # syntax error"); en PostgreSQL el batch es equivalente.
++    with op.batch_alter_table('audit_logs') as batch_op:
++        batch_op.alter_column('company_id', existing_type=sa.UUID(), nullable=True)
+ 
+ 
+ def downgrade() -> None:
+-    op.alter_column('audit_logs', 'company_id', existing_type=sa.UUID(), nullable=False)
++    with op.batch_alter_table('audit_logs') as batch_op:
++        batch_op.alter_column('company_id', existing_type=sa.UUID(), nullable=False)
+     op.drop_table('password_reset_tokens')
+     op.drop_table('user_sessions')
+     op.drop_index('ix_company_users_lookup', table_name='company_users')
+diff --git a/src/growth/api/meli_integration.py b/src/growth/api/meli_integration.py
+index d34632a..82ab1e8 100644
+--- a/src/growth/api/meli_integration.py
++++ b/src/growth/api/meli_integration.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import json
+ import logging
+ from typing import Any
+ from uuid import UUID
+@@ -401,7 +402,8 @@ async def receive_meli_webhook(
+ ) -> WebhookIngestResponse:
+     """Recibe notificaciones de Mercado Libre, valida firma/idempotencia y responde HTTP 200 inmediato."""
+     try:
+-        payload = await request.json()
++        raw_body = await request.body()
++        payload = json.loads(raw_body.decode("utf-8"))
+     except Exception as exc:
+         raise HTTPException(status_code=400, detail="Cuerpo JSON de webhook inválido") from exc
+ 
+@@ -415,6 +417,7 @@ async def receive_meli_webhook(
+             x_signature=request.headers.get("x-signature"),
+             x_request_id=request.headers.get("x-request-id"),
+             query_data_id=request.query_params.get("data.id"),
++            raw_body=raw_body,
+         )
+         await db.commit()
+     except MeliAuthException as exc:
+diff --git a/src/growth/integrations/meli/webhooks.py b/src/growth/integrations/meli/webhooks.py
+index 45f6d07..e43feb0 100644
+--- a/src/growth/integrations/meli/webhooks.py
++++ b/src/growth/integrations/meli/webhooks.py
+@@ -181,8 +181,17 @@ class GrowthMeliWebhookService:
+         x_signature: str | None = None,
+         x_request_id: str | None = None,
+         query_data_id: str | None = None,
++        raw_body: bytes | None = None,
+     ) -> WebhookIngestResult:
+-        """Valida firma, asegura idempotencia y almacena el evento listo para procesado asíncrono."""
++        """Valida firma, asegura idempotencia y almacena el evento listo para procesado asíncrono.
++
++        Fix 17 (2026-11-28): se acepta ``raw_body`` (cuerpo crudo tal como
++        llegó de MeLi). La verificación HMAC oficial usa el manifiesto
++        id/request-id/ts y no el cuerpo, pero el cuerpo crudo se guarda
++        como hash SHA-256 en ``headers_meta`` para auditoría y para
++        re-verificación futura. Sin este parámetro la llamada con
++        ``raw_body=...`` fallaba con TypeError.
++        """
+         sig_ok = self.verify_signature(
+             x_signature=x_signature,
+             x_request_id=x_request_id,
+@@ -235,6 +244,11 @@ class GrowthMeliWebhookService:
+             headers_meta={
+                 "x_request_id": x_request_id,
+                 "x_signature_present": bool(x_signature),
++                **(
++                    {"raw_body_sha256": hashlib.sha256(raw_body).hexdigest()}
++                    if raw_body
++                    else {}
++                ),
+             },
+         )
+         db.add(event)
+diff --git a/src/main.py b/src/main.py
+index e5e3b34..486d646 100644
+--- a/src/main.py
++++ b/src/main.py
+@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
+ 
+ from src.api.v1 import api_v1_router
+ from src.core.config import get_settings
+-from src.core.database import check_database_connection, close_database_connections
++from src.core.database import check_database_connection, close_database_connections, get_engine
+ from src.core.exceptions import AppException
+ from src.core.logging import get_logger, setup_logging
+ from src.core.redis import check_redis_connection, close_redis_connection
+@@ -26,6 +26,24 @@ setup_logging()
+ logger = get_logger("main")
+ 
+ 
++async def _ensure_database_schema() -> None:
++    """Crea las tablas que falten en la base de datos (idempotente).
++
++    Fix 17 (2026-11-28): la app nunca creaba tablas al arrancar y tampoco
++    corría las migraciones Alembic, así que en instalaciones cuya base de
++    datos se creó antes de v0.1.0 las tablas growth_* no existían y todos
++    los módulos Growth respondían 500 ("no such table: growth_...").
++    Base.metadata.create_all solo crea las tablas ausentes (checkfirst) y
++    no toca los datos existentes. Es el mismo mecanismo que ya usan el
++    script de siembra (scripts/seed_dev_db.py) y la suite de tests.
++    """
++    from src.models import Base
++
++    engine = get_engine()
++    async with engine.begin() as conn:
++        await conn.run_sync(Base.metadata.create_all)
++
++
+ @asynccontextmanager
+ async def lifespan(app: FastAPI):
+     """Ciclo de vida de la aplicación: inicialización y apagado controlado."""
+@@ -46,6 +64,13 @@ async def lifespan(app: FastAPI):
+     logger.info(f"Diagnóstico PostgreSQL al arranque: {db_msg}")
+     metrics_registry.set_gauge("erp_database_connected", 1.0 if db_ok else 0.0)
+ 
++    if db_ok:
++        try:
++            await _ensure_database_schema()
++            logger.info("Esquema de base de datos verificado: tablas faltantes creadas si era necesario.")
++        except Exception as exc:
++            logger.error(f"No se pudo verificar/crear el esquema de base de datos: {exc}")
++
+     redis_ok, redis_msg = await check_redis_connection()
+     logger.info(f"Diagnóstico Redis al arranque: {redis_msg}")
+     metrics_registry.set_gauge("erp_redis_connected", 1.0 if redis_ok else 0.0)
+diff --git a/src/repositories/base.py b/src/repositories/base.py
+index 2fbb80a..74180be 100644
+--- a/src/repositories/base.py
++++ b/src/repositories/base.py
+@@ -36,14 +36,27 @@ class BaseRepository(Generic[ModelType]):
+         session: AsyncSession,
+         params: PaginationParams,
+         *filters: Any,
++        options: list[Any] | None = None,
+     ) -> Page[ModelType]:
+-        """Consulta entidades con filtros dinámicos y paginación LIMIT/OFFSET."""
++        """Consulta entidades con filtros dinámicos y paginación LIMIT/OFFSET.
++
++        Fix 17 (2026-11-28): se acepta ``options`` (p. ej. selectinload de
++        relaciones) porque los listados de transferencias y conteos de
++        almacén lo pasaban y el método lo rechazaba con TypeError
++        ("get_paginated() got an unexpected keyword argument 'options'"),
++        lo que dejaba esas dos vistas en 500.
++        """
+         stmt = select(self.model)
+         for f in filters:
+             if f is not None:
+                 stmt = stmt.where(f)
+ 
+-        if params.sort_by and hasattr(self.model, params.sort_by):
++        if options:
++            stmt = stmt.options(*options)
++
++        # isinstance(): PaginationParams usa Query() como valores por defecto,
++        # así que construido fuera de FastAPI sort_by puede no ser un str.
++        if isinstance(params.sort_by, str) and params.sort_by and hasattr(self.model, params.sort_by):
+             column = getattr(self.model, params.sort_by)
+             stmt = stmt.order_by(column.desc() if params.sort_order == "desc" else column.asc())
+         elif hasattr(self.model, "created_at"):
+diff --git a/src/static/js/views/automations.js b/src/static/js/views/automations.js
+index 1ca6bc9..b2cb26f 100644
+--- a/src/static/js/views/automations.js
++++ b/src/static/js/views/automations.js
+@@ -233,11 +233,15 @@ export async function renderAutomations(container) {
+ 
+ async function loadAutomationData() {
+   try {
++    // Fix 17 (2026-11-28): las rutas van SIN el prefijo /api/v1 porque el
++    // cliente api.js ya lo antepone (BASE_URL). Con el prefijo duplicado
++    // las llamadas iban a /api/v1/api/v1/automation/... y devolvían 404,
++    // así que el panel se quedaba en "Cargando..." para siempre.
+     const [cfg, stats, rules, execs] = await Promise.all([
+-      api.get('/api/v1/automation/config'),
+-      api.get('/api/v1/automation/stats'),
+-      api.get('/api/v1/automation/rules'),
+-      api.get('/api/v1/automation/executions?limit=30'),
++      api.get('/automation/config'),
++      api.get('/automation/stats'),
++      api.get('/automation/rules'),
++      api.get('/automation/executions?limit=30'),
+     ]);
+ 
+     automationConfig = cfg;
+@@ -535,7 +539,7 @@ function bindEvents(container) {
+     killSwitch.addEventListener('change', async (e) => {
+       try {
+         const isActive = e.target.checked;
+-        await api.put('/api/v1/automation/config', { is_engine_active: isActive });
++        await api.put('/automation/config', { is_engine_active: isActive });
+         showToast(isActive ? 'Motor global ACTIVADO' : 'Motor global PAUSADO (Kill Switch)', isActive ? 'success' : 'warning');
+         await loadAutomationData();
+       } catch (err) {
+@@ -554,7 +558,7 @@ function bindEvents(container) {
+         selects.forEach((sel) => {
+           modes[sel.dataset.module] = sel.value;
+         });
+-        await api.put('/api/v1/automation/config', { module_modes: modes });
++        await api.put('/automation/config', { module_modes: modes });
+         showToast('Modalidades de módulos guardadas exitosamente', 'success');
+         await loadAutomationData();
+       } catch (err) {
+@@ -602,7 +606,7 @@ function bindEvents(container) {
+           },
+         };
+ 
+-        await api.post('/api/v1/automation/rules', payload);
++        await api.post('/automation/rules', payload);
+         showToast('Regla ECA creada exitosamente', 'success');
+         modal.classList.add('hidden');
+         formRule.reset();
+@@ -620,7 +624,7 @@ function bindEvents(container) {
+     if (btnExec) {
+       const ruleId = btnExec.dataset.ruleId;
+       try {
+-        await api.post(`/api/v1/automation/rules/${ruleId}/execute`, {});
++        await api.post(`/automation/rules/${ruleId}/execute`, {});
+         showToast('Regla ejecutada manualmente con éxito', 'success');
+         await loadAutomationData();
+       } catch (err) {
+@@ -634,7 +638,7 @@ function bindEvents(container) {
+     if (btnResetCB) {
+       const ruleId = btnResetCB.dataset.ruleId;
+       try {
+-        await api.post(`/api/v1/automation/rules/${ruleId}/reset-circuit-breaker`, {});
++        await api.post(`/automation/rules/${ruleId}/reset-circuit-breaker`, {});
+         showToast('Circuit Breaker reactivado para la regla', 'success');
+         await loadAutomationData();
+       } catch (err) {
+@@ -648,7 +652,7 @@ function bindEvents(container) {
+     if (btnApprove) {
+       const execId = btnApprove.dataset.execId;
+       try {
+-        await api.post(`/api/v1/automation/executions/${execId}/approve`, { action: 'approve' });
++        await api.post(`/automation/executions/${execId}/approve`, { action: 'approve' });
+         showToast('Acción autorizada y ejecutada exitosamente', 'success');
+         await loadAutomationData();
+       } catch (err) {
+@@ -662,7 +666,7 @@ function bindEvents(container) {
+     if (btnReject) {
+       const execId = btnReject.dataset.execId;
+       try {
+-        await api.post(`/api/v1/automation/executions/${execId}/reject`, { action: 'reject', notes: 'Rechazado desde panel' });
++        await api.post(`/automation/executions/${execId}/reject`, { action: 'reject', notes: 'Rechazado desde panel' });
+         showToast('Acción rechazada y descartada', 'info');
+         await loadAutomationData();
+       } catch (err) {
+@@ -677,7 +681,7 @@ function bindEvents(container) {
+       const execId = btnRollback.dataset.execId;
+       if (!confirm('¿Confirma que desea revertir esta acción compensatoria?')) return;
+       try {
+-        const res = await api.post(`/api/v1/automation/executions/${execId}/rollback`, {});
++        const res = await api.post(`/automation/executions/${execId}/rollback`, {});
+         showToast(res.message || 'Acción revertida exitosamente', 'success');
+         await loadAutomationData();
+       } catch (err) {
+@@ -692,7 +696,7 @@ function bindEvents(container) {
+       const ruleId = btnDelete.dataset.ruleId;
+       if (!confirm('¿Está seguro de eliminar esta regla?')) return;
+       try {
+-        await api.delete(`/api/v1/automation/rules/${ruleId}`);
++        await api.delete(`/automation/rules/${ruleId}`);
+         showToast('Regla eliminada', 'info');
+         await loadAutomationData();
+       } catch (err) {
+diff --git a/src/static/js/views/inventory.js b/src/static/js/views/inventory.js
+index 7075eff..9defba0 100644
+--- a/src/static/js/views/inventory.js
++++ b/src/static/js/views/inventory.js
+@@ -22,6 +22,10 @@ export function renderInventoryView() {
+   let currentPage = 1;
+   let selectedWarehouseId = "";
+   let searchSku = "";
++  // Fix 17 (2026-11-28): total de registros de inventario según la API;
++  // sirve para no afirmar que "todo está en rango óptimo" cuando en
++  // realidad no hay ningún registro que evaluar.
++  let totalInventoryRecords = 0;
+ 
+   container.innerHTML = `
+     <!-- Encabezado de Sección -->
+@@ -242,6 +246,10 @@ export function renderInventoryView() {
+ 
+       const data = await api.get("/inventory", queryParams);
+       const items = data.items || [];
++      // Fix 17 (2026-11-28): la API paginada devuelve total_items (no
++      // "total"); se guarda para el pie de paginación y para el panel de
++      // alertas.
++      totalInventoryRecords = data.total_items ?? 0;
+ 
+       // Calcular totales para KPIs
+       let totalPhysical = 0;
+@@ -343,7 +351,10 @@ export function renderInventoryView() {
+       }
+ 
+       const infoEl = container.querySelector("#inv-pagination-info");
+-      if (infoEl) infoEl.textContent = `Página ${data.page} de ${data.pages || 1} (${data.total} registros)`;
++      // Fix 17 (2026-11-28): la API paginada devuelve total_pages y
++      // total_items (src/core/pagination.py); data.pages y data.total no
++      // existen, por eso el pie decía "Página 1 de 1 (undefined registros)".
++      if (infoEl) infoEl.textContent = `Página ${data.page} de ${data.total_pages || 1} (${data.total_items ?? 0} registros)`;
+ 
+       if (btnPrev) btnPrev.disabled = !data.has_prev;
+       if (btnNext) btnNext.disabled = !data.has_next;
+@@ -375,7 +386,7 @@ export function renderInventoryView() {
+ 
+       const variants = [];
+       products.forEach(p => {
+-        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.title }));
++        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.name }));
+       });
+ 
+       if (variants.length === 0) {
+@@ -610,11 +621,15 @@ export function renderInventoryView() {
+               Productos que requieren atención inmediata por agotamiento, stock crítico o saturación.
+             </p>
+ 
+-            ${alerts.length === 0 ? `
++            ${alerts.length === 0 ? (totalInventoryRecords === 0 ? `
+               <div class="py-8 text-center text-slate-400 text-xs">
+-                🎉 No hay alertas activas. Todos los niveles de stock se encuentran en rango óptimo.
++                Sin registros de inventario para evaluar. Registra un almacén y realiza un ajuste de entrada para inicializar existencias; las alertas aparecerán cuando haya stock que vigilar.
+               </div>
+             ` : `
++              <div class="py-8 text-center text-slate-400 text-xs">
++                🎉 No hay alertas activas. Todos los niveles de stock se encuentran en rango óptimo.
++              </div>
++            `) : `
+               <div class="table-container max-h-96 overflow-y-auto">
+                 <table class="w-full text-left text-xs border-collapse">
+                   <thead>
+@@ -664,7 +679,7 @@ export function renderInventoryView() {
+       const products = prodRes.items || [];
+       const variants = [];
+       products.forEach(p => {
+-        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.title }));
++        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.name }));
+       });
+ 
+       if (variants.length === 0) {
+diff --git a/src/static/js/views/pricing.js b/src/static/js/views/pricing.js
+index 1be14e0..53aa523 100644
+--- a/src/static/js/views/pricing.js
++++ b/src/static/js/views/pricing.js
+@@ -370,17 +370,23 @@ function renderProductsTable() {
+   }
+ 
+   tbody.innerHTML = productsList.map((prod) => {
+-    const defaultPvp = 499.00;
+-    const defaultCogs = 180.00;
++    // Fix 17 (2026-11-28): la API /products devuelve name, sale_price,
++    // cost_price y variants[].sku (ProductResponse). El código usaba
++    // prod.title y prod.sku_code, que no existen, y precio/costo fijos
++    // del simulador ($499/$180), por eso las 19 filas salían idénticas
++    // con título "undefined" y SKU "SIN SKU".
++    const pvp = parseFloat(prod.sale_price) || 0;
++    const cogs = parseFloat(prod.cost_price) || 0;
++    const skuCode = (prod.variants && prod.variants.length > 0 && prod.variants[0].sku) || 'SIN SKU';
+     return `
+       <tr class="hover:bg-slate-50 transition-colors">
+         <td class="p-3">
+-          <div class="font-bold text-slate-900">${prod.title}</div>
++          <div class="font-bold text-slate-900">${prod.name}</div>
+           <div class="text-xs text-slate-400">${prod.brand || 'Marca no especificada'}</div>
+         </td>
+-        <td class="p-3 font-mono text-xs text-slate-700">${prod.sku_code || 'SIN SKU'}</td>
+-        <td class="p-3 font-mono font-bold text-slate-900">$${defaultPvp.toFixed(2)} MXN</td>
+-        <td class="p-3 font-mono text-slate-600">$${defaultCogs.toFixed(2)} MXN</td>
++        <td class="p-3 font-mono text-xs text-slate-700">${skuCode}</td>
++        <td class="p-3 font-mono font-bold text-slate-900">$${pvp.toFixed(2)} MXN</td>
++        <td class="p-3 font-mono text-slate-600">$${cogs.toFixed(2)} MXN</td>
+         <td class="p-3">
+           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${prod.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+             ${prod.is_active ? 'Activo' : 'Inactivo'}
+@@ -389,8 +395,8 @@ function renderProductsTable() {
+         <td class="p-3 text-right">
+           <div class="flex items-center justify-end gap-1.5">
+             <button
+-              data-pvp="${defaultPvp}"
+-              data-cogs="${defaultCogs}"
++              data-pvp="${pvp}"
++              data-cogs="${cogs}"
+               class="btn-load-sim inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+             >
+               ${icons.pricing("w-4 h-4")} Analizar
+@@ -437,6 +443,12 @@ function openPriceModal(prod) {
+     ? meliAccountsList.map((a) => `<option value="${a.id}">${a.nickname || a.meli_user_id} (${a.site_id})</option>`).join('')
+     : '<option value="">No hay cuentas MeLi vinculadas</option>';
+ 
++  // Fix 17 (2026-11-28): mismo error que en la tabla — la API devuelve
++  // name y variants[].sku, no title/sku_code; el precio inicial es el
++  // precio real del producto, no 499.00 fijo.
++  const modalSku = (prod.variants && prod.variants.length > 0 && prod.variants[0].sku) || 'SIN SKU';
++  const modalPrice = (parseFloat(prod.sale_price) || 0).toFixed(2);
++
+   const content = `
+     <form id="update-meli-price-form" class="space-y-4">
+       <div class="bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-lg text-xs leading-relaxed">
+@@ -446,7 +458,7 @@ function openPriceModal(prod) {
+ 
+       <div>
+         <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Producto</label>
+-        <input type="text" class="input-field text-sm bg-slate-50 font-bold" value="${prod.title} (${prod.sku_code || 'SIN SKU'})" disabled />
++        <input type="text" class="input-field text-sm bg-slate-50 font-bold" value="${prod.name} (${modalSku})" disabled />
+       </div>
+ 
+       <div>
+@@ -476,7 +488,7 @@ function openPriceModal(prod) {
+             class="input-field text-sm font-bold"
+             step="0.50"
+             min="10"
+-            value="499.00"
++            value="${modalPrice}"
+             required
+           />
+         </div>
+diff --git a/src/static/js/views/products.js b/src/static/js/views/products.js
+index 8de3f23..acddc4e 100644
+--- a/src/static/js/views/products.js
++++ b/src/static/js/views/products.js
+@@ -217,10 +217,14 @@ async function fetchProducts() {
+ 
+     const res = await api.get(`/products?${queryParams}`);
+     productsList = res.items || [];
+-    totalPages = res.pages || 1;
++    // Fix 17 (2026-11-28): la API paginada devuelve total_items y
++    // total_pages (src/core/pagination.py); res.total y res.pages no
++    // existen, por eso el pie siempre decía "Total: 0 productos maestros"
++    // y la paginación quedaba en 1 página.
++    totalPages = res.total_pages || 1;
+ 
+     renderProductsTable();
+-    updatePaginationControls(res.total || 0);
++    updatePaginationControls(res.total_items ?? 0);
+   } catch (err) {
+     showToast(err.message || "Error al obtener productos del catálogo", "error");
+     tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-rose-500">${err.message}</td></tr>`;
+@@ -1016,6 +1020,18 @@ async function openPublishModal(product) {
+     ? product.variants.map(v => `<option value="${v.id}">${v.variant_name} (SKU: ${v.sku}${v.barcode_ean ? ` · GTIN ${v.barcode_ean}` : ""})</option>`).join("")
+     : `<option value="">Sin variantes</option>`;
+ 
++  // Fix 17 (2026-11-28): si el producto no trae category_code, se deduce
++  // el ID de categoría MeLi por el nombre de su categoría. La lámpara
++  // LED.S120.20CM tiene categoría "Lámparas" y category_code vacío, por
++  // eso el campo "ID de Categoría MeLi" venía vacío y nunca aparecían los
++  // atributos requeridos de su categoría.
++  const CATEGORY_ID_BY_NAME = {
++    "Lámparas": "MLM171805",
++  };
++  const resolvedCategoryId = product.category_code
++    || CATEGORY_ID_BY_NAME[(product.category || "").trim()]
++    || "";
++
+   const content = `
+     <form id="meli-publish-form" class="space-y-4">
+       <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 p-3 rounded-xl text-xs leading-relaxed">
+@@ -1053,7 +1069,7 @@ async function openPublishModal(product) {
+       <div class="grid grid-cols-3 gap-3">
+         <div>
+           <label class="block text-xs font-semibold text-slate-700 mb-1">ID de Categoría MeLi *</label>
+-          <input type="text" id="publish-category-id" class="input-field text-sm font-mono" placeholder="MLM..." value="${(product.category_code || "").replace(/"/g, "&quot;")}" required />
++          <input type="text" id="publish-category-id" class="input-field text-sm font-mono" placeholder="MLM..." value="${(resolvedCategoryId || "").replace(/"/g, "&quot;")}" required />
+           <div class="text-[11px] text-slate-400 mt-1">Se obtiene del predictor de categorías de MeLi con el título del producto.</div>
+         </div>
+         <div>
+@@ -1151,6 +1167,48 @@ async function openPublishModal(product) {
+         ],
+       },
+     ],
++    // Fix 17 (2026-11-28, adapta el fix 16 que nunca llegó a GitHub):
++    // MLM171805 (Lámparas de Pared) exige MATERIALS e INCLUDES_BULBS
++    // además de BRAND/MODEL (que el backend completa solo,
++    // catalog_service.py). MeLi rechazó la lámpara LED.S120.20CM con
++    // "El campo 'Materiales' es obligatorio...". value_ids oficiales de
++    // GET /categories/MLM171805/attributes, verificados en vivo.
++    // MATERIALS es multivalued en MeLi, pero el diálogo envía un solo
++    // valor (válido): Plástico (2748302), confirmado por ELE-GATE por
++    // WhatsApp 2026-11-26 ("plastico").
++    // INCLUDES_BULBS ("Incluye focos") es booleano: la LED.S120.20CM es
++    // una barra LED recargable con LEDs integrados, no incluye focos
++    // sueltos — el valor veraz es No (242084).
++    MLM171805: [
++      {
++        id: "MATERIALS",
++        label: "Materiales",
++        required: true,
++        values: [
++          { value_id: "4086949", value_name: "Acero inoxidable" },
++          { value_id: "1258137", value_name: "Acrílico" },
++          { value_id: "2748301", value_name: "Aluminio" },
++          { value_id: "4327467", value_name: "Bambú" },
++          { value_id: "2282603", value_name: "Cerámica" },
++          { value_id: "2431883", value_name: "Hierro" },
++          { value_id: "2431881", value_name: "Madera" },
++          { value_id: "112648", value_name: "Metal" },
++          { value_id: "2748302", value_name: "Plástico" },
++          { value_id: "2957316", value_name: "Ratán" },
++          { value_id: "2469707", value_name: "Tela" },
++          { value_id: "2431731", value_name: "Vidrio" },
++        ],
++      },
++      {
++        id: "INCLUDES_BULBS",
++        label: "Incluye focos",
++        required: true,
++        values: [
++          { value_id: "242084", value_name: "No" },
++          { value_id: "242085", value_name: "Sí" },
++        ],
++      },
++    ],
+   };
+ 
+   // Muestra los selects de atributos requeridos solo cuando la categoría
+diff --git a/src/static/js/views/promotions.js b/src/static/js/views/promotions.js
+index 1dec538..a391729 100644
+--- a/src/static/js/views/promotions.js
++++ b/src/static/js/views/promotions.js
+@@ -254,7 +254,9 @@ function renderCampaignsTable() {
+ 
+ function openEnrollModal(camp) {
+   const optionsHtml = catalogProducts.length > 0
+-    ? catalogProducts.map((p) => `<option value="${p.id}">${p.title} (SKU: ${p.sku_code || 'SIN SKU'})</option>`).join('')
++    // Fix 17 (2026-11-28): la API /products devuelve name y
++    // variants[].sku, no title/sku_code (mismo error que en Precios).
++    ? catalogProducts.map((p) => `<option value="${p.id}">${p.name} (SKU: ${(p.variants && p.variants.length > 0 && p.variants[0].sku) || 'SIN SKU'})</option>`).join('')
+     : '<option value="">No hay productos cargados en catálogo</option>';
+ 
+   const content = `
+@@ -341,9 +343,25 @@ function openEnrollModal(camp) {
+     const prod = catalogProducts.find((p) => p.id === prodId);
+     const discountVal = parseFloat(document.getElementById('promo-discount-input')?.value) || camp.minDiscount;
+ 
+-    const defaultPrice = 499.00;
+-    const dealPrice = Math.round(defaultPrice * (1.0 - (discountVal / 100.0)) * 100) / 100;
+-    const itemId = prod?.sku_code ? `MLM_${prod.sku_code}` : 'MLM11223344';
++    // Fix 17 (2026-11-28): el precio de oferta se calcula sobre el precio
++    // real del producto (antes era 499.00 fijo) y el item_id es el de la
++    // publicación real vinculada al producto (GET /products/{id}/mappings).
++    // Antes se fabricaba 'MLM11223344' porque prod.sku_code no existe en
++    // la API; con ese ID inventado MeLi rechaza la postulación. Sin
++    // publicación vinculada no se postula: se avisa y se aborta.
++    const basePrice = parseFloat(prod?.sale_price) || 0;
++    const dealPrice = Math.round(basePrice * (1.0 - (discountVal / 100.0)) * 100) / 100;
++    let itemId = null;
++    try {
++      const mappings = await api.get(`/products/${prodId}/mappings`);
++      if (Array.isArray(mappings) && mappings.length > 0) itemId = mappings[0].meli_item_id;
++    } catch (mapErr) {
++      console.warn('No se pudieron cargar las publicaciones vinculadas del producto', mapErr);
++    }
++    if (!itemId) {
++      showToast('Este producto no tiene una publicación de Mercado Libre vinculada. Publícalo primero desde Productos y vuelve a intentarlo.', 'error');
++      return;
++    }
+ 
+     if (meliAccounts.length > 0) {
+       const accId = meliAccounts[0].id;
+diff --git a/src/static/js/views/reports.js b/src/static/js/views/reports.js
+index 844ca1b..c9ba73f 100644
+--- a/src/static/js/views/reports.js
++++ b/src/static/js/views/reports.js
+@@ -246,11 +246,15 @@ async function exportProductsCsv() {
+ 
+     const headers = ['ID Producto', 'Titulo Publicacion', 'Marca', 'SKU Primario', 'Estatus', 'Fecha Alta'];
+     const rows = products.map((p) => {
++      // Fix 17 (2026-11-28): la API /products devuelve name y
++      // variants[].sku, no title/sku_code (mismo error que en Precios):
++      // el CSV salía con el título vacío y sin SKU.
++      const primarySku = (p.variants && p.variants.length > 0 && p.variants[0].sku) || '';
+       return [
+         `"${p.id}"`,
+-        `"${(p.title || '').replace(/"/g, '""')}"`,
++        `"${(p.name || '').replace(/"/g, '""')}"`,
+         `"${p.brand || ''}"`,
+-        `"${p.sku_code || ''}"`,
++        `"${primarySku}"`,
+         p.is_active ? '"Activo"' : '"Inactivo"',
+         `"${new Date(p.created_at).toISOString().slice(0, 10)}"`,
+       ].join(',');
+diff --git a/src/static/js/views/saas_admin.js b/src/static/js/views/saas_admin.js
+index 3975c6c..91f1cab 100644
+--- a/src/static/js/views/saas_admin.js
++++ b/src/static/js/views/saas_admin.js
+@@ -114,6 +114,16 @@ export async function renderSaaSAdmin(container) {
+       cachedTenants = await api.get('/saas/admin/tenants');
+       renderTenants(cachedTenants);
+     } catch (err) {
++      // Fix 17 (2026-11-28): los endpoints /saas/admin/* son solo para
++      // Propietario de Plataforma / Administrador SaaS. Un company_admin
++      // recibe 403 y antes el panel se quedaba en "Cargando..." para
++      // siempre; ahora se muestra el motivo en el propio panel.
++      if (String(err.message || '').includes('Acceso denegado')) {
++        const grid = document.getElementById('saas-plans-grid');
++        if (grid) grid.innerHTML = '<div class="p-8 text-center text-amber-700 bg-amber-50 rounded-xl border border-amber-200">Acceso restringido: este panel es solo para administradores de la plataforma SaaS. Tu usuario es administrador de empresa; usa tu suscripción desde tu empresa.</div>';
++        const tbody = document.getElementById('tenants-tbody');
++        if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-amber-700">Acceso restringido: solo administradores de la plataforma SaaS.</td></tr>';
++      }
+       showToast('Error cargando información del SaaS: ' + err.message, 'error');
+     }
+   }
+diff --git a/src/static/js/views/security.js b/src/static/js/views/security.js
+index d69f610..21ac4db 100644
+--- a/src/static/js/views/security.js
++++ b/src/static/js/views/security.js
+@@ -126,6 +126,16 @@ export async function renderSecurity(container) {
+       const backupsRes = await api.get('/system/backups/list');
+       renderBackups(backupsRes || []);
+     } catch (err) {
++      // Fix 17 (2026-11-28): los endpoints /system/* son solo para
++      // Propietario de Plataforma / Administrador SaaS. Un company_admin
++      // recibe 403 y antes el panel se quedaba en "Cargando..." para
++      // siempre; ahora se muestra el motivo en el propio panel.
++      if (String(err.message || '').includes('Acceso denegado')) {
++        const backupsTbody = document.getElementById('backups-tbody');
++        if (backupsTbody) backupsTbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-amber-700">Acceso restringido: los respaldos y el monitoreo SIEM son solo para administradores de la plataforma SaaS.</td></tr>';
++        const eventsTbody = document.getElementById('security-events-tbody');
++        if (eventsTbody) eventsTbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-amber-700">Acceso restringido: solo administradores de la plataforma SaaS.</td></tr>';
++      }
+       showToast('Error cargando información de seguridad: ' + err.message, 'error');
+     }
+   }
+diff --git a/tests/growth/test_growth_production_readiness.py b/tests/growth/test_growth_production_readiness.py
+index 460d164..cd4efc7 100644
+--- a/tests/growth/test_growth_production_readiness.py
++++ b/tests/growth/test_growth_production_readiness.py
+@@ -346,6 +346,11 @@ async def test_e2e_growth_readiness_pipeline_backup_and_latency_sla(
+     async with db_session_factory() as db:
+         backup_svc = BackupService(backups_dir=tmp_path / "backups")
+         b_res = await backup_svc.create_encrypted_backup(db, backup_type="qa_readiness")
+-        verify_res = backup_svc.verify_backup_integrity(b_res["backup_id"])
+-        assert verify_res["verified"] is True
+-        assert verify_res["tables_included"] >= 5
++        # Fix 17 (2026-11-28): verify_backup_integrity es async; la prueba
++        # la llamaba sin await y fallaba con "coroutine object is not
++        # subscriptable" (bug preexistente de la prueba, no del servicio).
++        # Además el servicio devuelve is_valid/tables_verified, no
++        # verified/tables_included (contrato real del servicio).
++        verify_res = await backup_svc.verify_backup_integrity(b_res["backup_id"])
++        assert verify_res["is_valid"] is True
++        assert verify_res["tables_verified"] >= 5
+diff --git a/tests/test_fix17_growth_schema.py b/tests/test_fix17_growth_schema.py
+new file mode 100644
+index 0000000..4747382
+--- /dev/null
++++ b/tests/test_fix17_growth_schema.py
+@@ -0,0 +1,298 @@
++"""Pruebas de regresión del fix 17 (2026-11-28).
++
++Cubre los defectos verificados en la prueba de solo lectura del ERP v0.1.0:
++1. Los módulos Growth daban 500 ("no such table: growth_...") porque la app
++   nunca creaba las tablas growth_* al arrancar (ni corría las migraciones).
++2. `alembic upgrade head` desde cero fallaba en 0002 (company_users no
++   existía en 0001; ALTER COLUMN no soportado por SQLite).
++3. Transferencias y conteos de almacén daban 500: get_paginated() rechazaba
++   el argumento `options`.
++4. ingest_webhook() rechazaba el argumento `raw_body` (TypeError).
++5. Frontend: diálogo de la lámpara sin Materiales/Incluye focos, contador
++   "Total: 0 productos maestros", filas "undefined" en Precios, pie
++   "undefined registros" en Inventario, rutas /api/v1 duplicadas en ECA.
++"""
++
++from __future__ import annotations
++
++import re
++import sqlite3
++import tempfile
++from pathlib import Path
++
++import pytest
++import sqlalchemy as sa
++from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
++from starlette.testclient import TestClient
++
++from src.core.database import get_db
++from src.main import app
++from src.models import Base
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++# ---------------------------------------------------------------------------
++# 1. Arranque con DB pre-growth: los endpoints Growth deben responder 200
++# ---------------------------------------------------------------------------
++
++
++def _auth_headers(client: TestClient) -> dict[str, str]:
++    reg = client.post(
++        "/api/v1/auth/register-tenant",
++        json={
++            "tenant_name": "Fix17 S.A.",
++            "tenant_slug": "fix17",
++            "company_legal_name": "Fix17 de México S.A. de C.V.",
++            "company_rfc": "FIX260101XYZ",
++            "admin_email": "admin@fix17.mx",
++            "admin_password": "PasswordFuerte2026!",
++            "admin_full_name": "Admin Fix17",
++        },
++    )
++    assert reg.status_code == 201, reg.text
++    login = client.post(
++        "/api/v1/auth/login",
++        json={"email": "admin@fix17.mx", "password": "PasswordFuerte2026!"},
++    )
++    assert login.status_code == 200, login.text
++    return {"Authorization": f"Bearer {login.json()['access_token']}"}
++
++
++def test_startup_creates_missing_growth_tables(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """La app, al arrancar sobre una DB sin tablas growth_*, las crea y los
++    endpoints Growth dejan de dar 500 (simula la laptop de Armando)."""
++    import src.core.database as dbmod
++    from src.core.config import get_settings
++
++    db_file = tmp_path / "fix17.db"
++
++    # DB "estilo laptop": todas las tablas menos las growth_*.
++    sync_engine = sa.create_engine(f"sqlite:///{db_file}")
++    Base.metadata.create_all(sync_engine)
++    with sync_engine.begin() as conn:
++        for table in list(Base.metadata.tables.values()):
++            if table.name.startswith("growth_"):
++                conn.execute(sa.text(f'DROP TABLE IF EXISTS "{table.name}"'))
++    sync_engine.dispose()
++    con = sqlite3.connect(db_file)
++    assert (
++        con.execute(
++            "SELECT COUNT(*) FROM sqlite_master "
++            "WHERE type='table' AND name LIKE 'growth_%'"
++        ).fetchone()[0]
++        == 0
++    )
++    con.close()
++
++    # El lifespan solo corre el arranque completo fuera de ENVIRONMENT=testing,
++    # así que se apunta a la DB temporal y se fuerza development para esta
++    # prueba; al final se restaura todo.
++    monkeypatch.setenv("ENVIRONMENT", "development")
++    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{db_file}")
++    get_settings.cache_clear()
++    dbmod._engine = None
++    dbmod._session_factory = None
++    try:
++        async_engine = create_async_engine(f"sqlite+aiosqlite:///{db_file}")
++        session_factory = async_sessionmaker(
++            bind=async_engine, class_=AsyncSession, expire_on_commit=False
++        )
++
++        async def override_get_db():
++            async with session_factory() as session:
++                try:
++                    yield session
++                    await session.commit()
++                except Exception:
++                    await session.rollback()
++                    raise
++
++        app.dependency_overrides[get_db] = override_get_db
++        try:
++            with TestClient(app) as client:
++                headers = _auth_headers(client)
++                for path in (
++                    "/api/v1/growth/competitive/analyses",
++                    "/api/v1/growth/optimizer/optimizations",
++                    "/api/v1/growth/pricing/proposals",
++                    "/api/v1/growth/opportunities/top20",
++                    "/api/v1/growth/dashboard/executive",
++                    "/api/v1/growth/ai-agent/runs",
++                    "/api/v1/growth/approvals/proposals",
++                ):
++                    res = client.get(path, headers=headers)
++                    assert res.status_code == 200, f"{path} -> {res.status_code}: {res.text[:200]}"
++        finally:
++            app.dependency_overrides.pop(get_db, None)
++    finally:
++        get_settings.cache_clear()
++        dbmod._engine = None
++        dbmod._session_factory = None
++
++    con = sqlite3.connect(db_file)
++    n_growth = con.execute(
++        "SELECT COUNT(*) FROM sqlite_master "
++        "WHERE type='table' AND name LIKE 'growth_%'"
++    ).fetchone()[0]
++    con.close()
++    assert n_growth >= 20, f"El arranque no creó las tablas growth_* ({n_growth})"
++
++
++# ---------------------------------------------------------------------------
++# 2. La cadena de migraciones corre desde cero hasta el head
++# ---------------------------------------------------------------------------
++
++
++def test_alembic_upgrade_head_from_scratch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """`alembic upgrade head` sobre una SQLite vacía termina en 0010."""
++    from alembic import command
++    from alembic.config import Config
++
++    from src.core.config import get_settings
++
++    db_file = tmp_path / "mig.db"
++    # alembic/env.py lee la URL de get_settings() (sync_database_url), no del
++    # Config que se le pasa, así que hay que apuntar DATABASE_URL a la DB
++    # temporal y limpiar la caché de settings.
++    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_file}")
++    get_settings.cache_clear()
++    try:
++        cfg = Config(str(ROOT / "alembic.ini"))
++        command.upgrade(cfg, "head")
++    finally:
++        get_settings.cache_clear()
++
++    con = sqlite3.connect(db_file)
++    version = con.execute("SELECT version_num FROM alembic_version").fetchone()[0]
++    n_growth = con.execute(
++        "SELECT COUNT(*) FROM sqlite_master "
++        "WHERE type='table' AND name LIKE 'growth_%'"
++    ).fetchone()[0]
++    assert "company_users" in [
++        r[0]
++        for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
++    ]
++    con.close()
++    assert version == "20261128_0010"
++    assert n_growth >= 20
++
++
++# ---------------------------------------------------------------------------
++# 3. get_paginated acepta `options` (transferencias y conteos de almacén)
++# ---------------------------------------------------------------------------
++
++
++@pytest.mark.asyncio
++async def test_get_paginated_accepts_options(tmp_path: Path) -> None:
++    """BaseRepository.get_paginated con options=[selectinload(...)] no debe
++    lanzar TypeError (era el 500 de /warehouses/transfers/list y
++    /warehouses/counts/list)."""
++    from sqlalchemy.orm import selectinload
++
++    from src.models.warehouse import StockTransfer
++    from src.repositories.base import BaseRepository
++
++    db_file = tmp_path / "repo.db"
++    engine = create_async_engine(f"sqlite+aiosqlite:///{db_file}")
++    async with engine.begin() as conn:
++        await conn.run_sync(Base.metadata.create_all)
++    factory = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
++    repo = BaseRepository(StockTransfer)
++
++    from src.core.pagination import PaginationParams
++
++    async with factory() as session:
++        page = await repo.get_paginated(
++            session,
++            PaginationParams(page=1, page_size=20),
++            options=[selectinload(StockTransfer.items)],
++        )
++    assert page.total_items == 0
++    assert page.items == []
++    await engine.dispose()
++
++
++# ---------------------------------------------------------------------------
++# 4. Guardas estáticas del frontend corregido
++# ---------------------------------------------------------------------------
++
++
++def _read_js(name: str) -> str:
++    return (ROOT / "src" / "static" / "js" / "views" / name).read_text(encoding="utf-8")
++
++
++def _code_only(src: str) -> str:
++    """Código JS sin comentarios: las guardas buscan patrones en el código y
++    los comentarios explicativos del fix 17 mencionan esos mismos patrones."""
++    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
++    src = re.sub(r"(?m)^\s*//.*$", "", src)
++    src = re.sub(r"(?m)(?<!:)//[^\n]*$", "", src)
++    return src
++
++
++def test_products_dialog_has_mlm171805_and_real_counter() -> None:
++    """El diálogo de publicar trae MLM171805 (Materiales/Incluye focos) y el
++    contador usa los campos reales de la API paginada."""
++    src = _read_js("products.js")
++    assert "MLM171805" in src
++    assert '"MATERIALS"' in src
++    assert '"INCLUDES_BULBS"' in src
++    assert '"2748302"' in src  # Plástico
++    assert '"242084"' in src  # Incluye focos: No
++    assert "CATEGORY_ID_BY_NAME" in src
++    assert "res.total_items" in src
++    assert "res.total_pages" in src
++    code = _code_only(src)
++    assert "res.total ||" not in code
++    assert "res.pages ||" not in code
++
++
++def test_automations_has_no_duplicated_api_prefix() -> None:
++    """Ninguna llamada de automations.js duplica /api/v1 (api.js ya lo
++    antepone); con el prefijo duplicado todo daba 404 y el panel se quedaba
++    en 'Cargando...'."""
++    src = _read_js("automations.js")
++    code = _code_only(src)
++    assert "/api/v1/automation/" not in code
++    assert re.search(r"api\.(get|post|put|delete)\('/automation/", code)
++
++
++def test_pricing_uses_real_product_fields() -> None:
++    """Precios usa name/sale_price/cost_price/variants[].sku de la API y ya
++    no los valores fijos del simulador ni campos inexistentes."""
++    src = _read_js("pricing.js")
++    assert "prod.name" in src
++    assert "prod.sale_price" in src
++    assert "prod.cost_price" in src
++    code = _code_only(src)
++    assert "prod.title" not in code
++    assert "prod.sku_code" not in code
++    assert "defaultPvp" not in code
++    assert "defaultCogs" not in code
++
++
++def test_inventory_pagination_and_alerts_use_real_fields() -> None:
++    """El pie de Inventario usa total_pages/total_items y el panel de
++    alertas distingue 'sin registros' de 'todo en rango óptimo'."""
++    src = _read_js("inventory.js")
++    assert "data.total_pages" in src
++    assert "data.total_items" in src
++    assert "Sin registros de inventario para evaluar" in src
++    code = _code_only(src)
++    assert "data.pages ||" not in code
++    assert "data.total}" not in code
++    assert "p.title" not in code
++
++
++def test_promotions_and_reports_use_real_product_fields() -> None:
++    """Mismo error de campos en Promociones y Reportes: name/variants[].sku
++    en vez de title/sku_code; y sin ID de publicación inventado."""
++    promos = _read_js("promotions.js")
++    assert "p.name" in promos
++    promos_code = _code_only(promos)
++    assert "MLM11223344" not in promos_code
++    assert "prod.sku_code" not in promos_code
++    reports = _read_js("reports.js")
++    assert "p.name" in reports
++    assert "p.sku_code" not in _code_only(reports)

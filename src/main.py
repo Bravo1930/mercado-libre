@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from src.api.v1 import api_v1_router
 from src.core.config import get_settings
-from src.core.database import check_database_connection, close_database_connections
+from src.core.database import check_database_connection, close_database_connections, get_engine
 from src.core.exceptions import AppException
 from src.core.logging import get_logger, setup_logging
 from src.core.redis import check_redis_connection, close_redis_connection
@@ -24,6 +24,24 @@ from src.core.metrics import metrics_registry, metrics_endpoint
 # Inicializar sistema de logs
 setup_logging()
 logger = get_logger("main")
+
+
+async def _ensure_database_schema() -> None:
+    """Crea las tablas que falten en la base de datos (idempotente).
+
+    Fix 17 (2026-11-28): la app nunca creaba tablas al arrancar y tampoco
+    corría las migraciones Alembic, así que en instalaciones cuya base de
+    datos se creó antes de v0.1.0 las tablas growth_* no existían y todos
+    los módulos Growth respondían 500 ("no such table: growth_...").
+    Base.metadata.create_all solo crea las tablas ausentes (checkfirst) y
+    no toca los datos existentes. Es el mismo mecanismo que ya usan el
+    script de siembra (scripts/seed_dev_db.py) y la suite de tests.
+    """
+    from src.models import Base
+
+    engine = get_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
 
 
 @asynccontextmanager
@@ -45,6 +63,13 @@ async def lifespan(app: FastAPI):
     db_ok, db_msg = await check_database_connection()
     logger.info(f"Diagnóstico PostgreSQL al arranque: {db_msg}")
     metrics_registry.set_gauge("erp_database_connected", 1.0 if db_ok else 0.0)
+
+    if db_ok:
+        try:
+            await _ensure_database_schema()
+            logger.info("Esquema de base de datos verificado: tablas faltantes creadas si era necesario.")
+        except Exception as exc:
+            logger.error(f"No se pudo verificar/crear el esquema de base de datos: {exc}")
 
     redis_ok, redis_msg = await check_redis_connection()
     logger.info(f"Diagnóstico Redis al arranque: {redis_msg}")

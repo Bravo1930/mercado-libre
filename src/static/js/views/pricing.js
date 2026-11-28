@@ -370,17 +370,23 @@ function renderProductsTable() {
   }
 
   tbody.innerHTML = productsList.map((prod) => {
-    const defaultPvp = 499.00;
-    const defaultCogs = 180.00;
+    // Fix 17 (2026-11-28): la API /products devuelve name, sale_price,
+    // cost_price y variants[].sku (ProductResponse). El código usaba
+    // prod.title y prod.sku_code, que no existen, y precio/costo fijos
+    // del simulador ($499/$180), por eso las 19 filas salían idénticas
+    // con título "undefined" y SKU "SIN SKU".
+    const pvp = parseFloat(prod.sale_price) || 0;
+    const cogs = parseFloat(prod.cost_price) || 0;
+    const skuCode = (prod.variants && prod.variants.length > 0 && prod.variants[0].sku) || 'SIN SKU';
     return `
       <tr class="hover:bg-slate-50 transition-colors">
         <td class="p-3">
-          <div class="font-bold text-slate-900">${prod.title}</div>
+          <div class="font-bold text-slate-900">${prod.name}</div>
           <div class="text-xs text-slate-400">${prod.brand || 'Marca no especificada'}</div>
         </td>
-        <td class="p-3 font-mono text-xs text-slate-700">${prod.sku_code || 'SIN SKU'}</td>
-        <td class="p-3 font-mono font-bold text-slate-900">$${defaultPvp.toFixed(2)} MXN</td>
-        <td class="p-3 font-mono text-slate-600">$${defaultCogs.toFixed(2)} MXN</td>
+        <td class="p-3 font-mono text-xs text-slate-700">${skuCode}</td>
+        <td class="p-3 font-mono font-bold text-slate-900">$${pvp.toFixed(2)} MXN</td>
+        <td class="p-3 font-mono text-slate-600">$${cogs.toFixed(2)} MXN</td>
         <td class="p-3">
           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${prod.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
             ${prod.is_active ? 'Activo' : 'Inactivo'}
@@ -389,8 +395,8 @@ function renderProductsTable() {
         <td class="p-3 text-right">
           <div class="flex items-center justify-end gap-1.5">
             <button
-              data-pvp="${defaultPvp}"
-              data-cogs="${defaultCogs}"
+              data-pvp="${pvp}"
+              data-cogs="${cogs}"
               class="btn-load-sim inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
             >
               ${icons.pricing("w-4 h-4")} Analizar
@@ -437,6 +443,12 @@ function openPriceModal(prod) {
     ? meliAccountsList.map((a) => `<option value="${a.id}">${a.nickname || a.meli_user_id} (${a.site_id})</option>`).join('')
     : '<option value="">No hay cuentas MeLi vinculadas</option>';
 
+  // Fix 17 (2026-11-28): mismo error que en la tabla — la API devuelve
+  // name y variants[].sku, no title/sku_code; el precio inicial es el
+  // precio real del producto, no 499.00 fijo.
+  const modalSku = (prod.variants && prod.variants.length > 0 && prod.variants[0].sku) || 'SIN SKU';
+  const modalPrice = (parseFloat(prod.sale_price) || 0).toFixed(2);
+
   const content = `
     <form id="update-meli-price-form" class="space-y-4">
       <div class="bg-blue-50 border border-blue-200 text-blue-900 p-3 rounded-lg text-xs leading-relaxed">
@@ -446,7 +458,7 @@ function openPriceModal(prod) {
 
       <div>
         <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Producto</label>
-        <input type="text" class="input-field text-sm bg-slate-50 font-bold" value="${prod.title} (${prod.sku_code || 'SIN SKU'})" disabled />
+        <input type="text" class="input-field text-sm bg-slate-50 font-bold" value="${prod.name} (${modalSku})" disabled />
       </div>
 
       <div>
@@ -476,7 +488,7 @@ function openPriceModal(prod) {
             class="input-field text-sm font-bold"
             step="0.50"
             min="10"
-            value="499.00"
+            value="${modalPrice}"
             required
           />
         </div>

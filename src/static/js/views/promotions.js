@@ -254,7 +254,9 @@ function renderCampaignsTable() {
 
 function openEnrollModal(camp) {
   const optionsHtml = catalogProducts.length > 0
-    ? catalogProducts.map((p) => `<option value="${p.id}">${p.title} (SKU: ${p.sku_code || 'SIN SKU'})</option>`).join('')
+    // Fix 17 (2026-11-28): la API /products devuelve name y
+    // variants[].sku, no title/sku_code (mismo error que en Precios).
+    ? catalogProducts.map((p) => `<option value="${p.id}">${p.name} (SKU: ${(p.variants && p.variants.length > 0 && p.variants[0].sku) || 'SIN SKU'})</option>`).join('')
     : '<option value="">No hay productos cargados en catálogo</option>';
 
   const content = `
@@ -341,9 +343,25 @@ function openEnrollModal(camp) {
     const prod = catalogProducts.find((p) => p.id === prodId);
     const discountVal = parseFloat(document.getElementById('promo-discount-input')?.value) || camp.minDiscount;
 
-    const defaultPrice = 499.00;
-    const dealPrice = Math.round(defaultPrice * (1.0 - (discountVal / 100.0)) * 100) / 100;
-    const itemId = prod?.sku_code ? `MLM_${prod.sku_code}` : 'MLM11223344';
+    // Fix 17 (2026-11-28): el precio de oferta se calcula sobre el precio
+    // real del producto (antes era 499.00 fijo) y el item_id es el de la
+    // publicación real vinculada al producto (GET /products/{id}/mappings).
+    // Antes se fabricaba 'MLM11223344' porque prod.sku_code no existe en
+    // la API; con ese ID inventado MeLi rechaza la postulación. Sin
+    // publicación vinculada no se postula: se avisa y se aborta.
+    const basePrice = parseFloat(prod?.sale_price) || 0;
+    const dealPrice = Math.round(basePrice * (1.0 - (discountVal / 100.0)) * 100) / 100;
+    let itemId = null;
+    try {
+      const mappings = await api.get(`/products/${prodId}/mappings`);
+      if (Array.isArray(mappings) && mappings.length > 0) itemId = mappings[0].meli_item_id;
+    } catch (mapErr) {
+      console.warn('No se pudieron cargar las publicaciones vinculadas del producto', mapErr);
+    }
+    if (!itemId) {
+      showToast('Este producto no tiene una publicación de Mercado Libre vinculada. Publícalo primero desde Productos y vuelve a intentarlo.', 'error');
+      return;
+    }
 
     if (meliAccounts.length > 0) {
       const accId = meliAccounts[0].id;

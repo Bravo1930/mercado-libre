@@ -346,6 +346,11 @@ async def test_e2e_growth_readiness_pipeline_backup_and_latency_sla(
     async with db_session_factory() as db:
         backup_svc = BackupService(backups_dir=tmp_path / "backups")
         b_res = await backup_svc.create_encrypted_backup(db, backup_type="qa_readiness")
-        verify_res = backup_svc.verify_backup_integrity(b_res["backup_id"])
-        assert verify_res["verified"] is True
-        assert verify_res["tables_included"] >= 5
+        # Fix 17 (2026-11-28): verify_backup_integrity es async; la prueba
+        # la llamaba sin await y fallaba con "coroutine object is not
+        # subscriptable" (bug preexistente de la prueba, no del servicio).
+        # Además el servicio devuelve is_valid/tables_verified, no
+        # verified/tables_included (contrato real del servicio).
+        verify_res = await backup_svc.verify_backup_integrity(b_res["backup_id"])
+        assert verify_res["is_valid"] is True
+        assert verify_res["tables_verified"] >= 5

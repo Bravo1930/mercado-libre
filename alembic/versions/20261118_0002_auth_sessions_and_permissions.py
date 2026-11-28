@@ -66,11 +66,16 @@ def upgrade() -> None:
     op.create_index('ix_pwd_reset_active', 'password_reset_tokens', ['token_hash', 'is_used', 'expires_at'])
 
     # 5. Permitir company_id nullable en audit_logs para registrar eventos de autenticación
-    op.alter_column('audit_logs', 'company_id', existing_type=sa.UUID(), nullable=True)
+    # Fix 17 (2026-11-28): usar batch_alter_table porque SQLite (base de
+    # desarrollo local) no soporta ALTER COLUMN directo ("near ALTER:
+    # syntax error"); en PostgreSQL el batch es equivalente.
+    with op.batch_alter_table('audit_logs') as batch_op:
+        batch_op.alter_column('company_id', existing_type=sa.UUID(), nullable=True)
 
 
 def downgrade() -> None:
-    op.alter_column('audit_logs', 'company_id', existing_type=sa.UUID(), nullable=False)
+    with op.batch_alter_table('audit_logs') as batch_op:
+        batch_op.alter_column('company_id', existing_type=sa.UUID(), nullable=False)
     op.drop_table('password_reset_tokens')
     op.drop_table('user_sessions')
     op.drop_index('ix_company_users_lookup', table_name='company_users')

@@ -217,10 +217,14 @@ async function fetchProducts() {
 
     const res = await api.get(`/products?${queryParams}`);
     productsList = res.items || [];
-    totalPages = res.pages || 1;
+    // Fix 17 (2026-11-28): la API paginada devuelve total_items y
+    // total_pages (src/core/pagination.py); res.total y res.pages no
+    // existen, por eso el pie siempre decía "Total: 0 productos maestros"
+    // y la paginación quedaba en 1 página.
+    totalPages = res.total_pages || 1;
 
     renderProductsTable();
-    updatePaginationControls(res.total || 0);
+    updatePaginationControls(res.total_items ?? 0);
   } catch (err) {
     showToast(err.message || "Error al obtener productos del catálogo", "error");
     tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-rose-500">${err.message}</td></tr>`;
@@ -1016,6 +1020,18 @@ async function openPublishModal(product) {
     ? product.variants.map(v => `<option value="${v.id}">${v.variant_name} (SKU: ${v.sku}${v.barcode_ean ? ` · GTIN ${v.barcode_ean}` : ""})</option>`).join("")
     : `<option value="">Sin variantes</option>`;
 
+  // Fix 17 (2026-11-28): si el producto no trae category_code, se deduce
+  // el ID de categoría MeLi por el nombre de su categoría. La lámpara
+  // LED.S120.20CM tiene categoría "Lámparas" y category_code vacío, por
+  // eso el campo "ID de Categoría MeLi" venía vacío y nunca aparecían los
+  // atributos requeridos de su categoría.
+  const CATEGORY_ID_BY_NAME = {
+    "Lámparas": "MLM171805",
+  };
+  const resolvedCategoryId = product.category_code
+    || CATEGORY_ID_BY_NAME[(product.category || "").trim()]
+    || "";
+
   const content = `
     <form id="meli-publish-form" class="space-y-4">
       <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 p-3 rounded-xl text-xs leading-relaxed">
@@ -1053,7 +1069,7 @@ async function openPublishModal(product) {
       <div class="grid grid-cols-3 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">ID de Categoría MeLi *</label>
-          <input type="text" id="publish-category-id" class="input-field text-sm font-mono" placeholder="MLM..." value="${(product.category_code || "").replace(/"/g, "&quot;")}" required />
+          <input type="text" id="publish-category-id" class="input-field text-sm font-mono" placeholder="MLM..." value="${(resolvedCategoryId || "").replace(/"/g, "&quot;")}" required />
           <div class="text-[11px] text-slate-400 mt-1">Se obtiene del predictor de categorías de MeLi con el título del producto.</div>
         </div>
         <div>
@@ -1148,6 +1164,48 @@ async function openPublishModal(product) {
           { value_id: "10803095", value_name: "Micro-USB" },
           { value_id: "4027343", value_name: "USB-B" },
           { value_id: "16485475", value_name: "Mini USB" },
+        ],
+      },
+    ],
+    // Fix 17 (2026-11-28, adapta el fix 16 que nunca llegó a GitHub):
+    // MLM171805 (Lámparas de Pared) exige MATERIALS e INCLUDES_BULBS
+    // además de BRAND/MODEL (que el backend completa solo,
+    // catalog_service.py). MeLi rechazó la lámpara LED.S120.20CM con
+    // "El campo 'Materiales' es obligatorio...". value_ids oficiales de
+    // GET /categories/MLM171805/attributes, verificados en vivo.
+    // MATERIALS es multivalued en MeLi, pero el diálogo envía un solo
+    // valor (válido): Plástico (2748302), confirmado por ELE-GATE por
+    // WhatsApp 2026-11-26 ("plastico").
+    // INCLUDES_BULBS ("Incluye focos") es booleano: la LED.S120.20CM es
+    // una barra LED recargable con LEDs integrados, no incluye focos
+    // sueltos — el valor veraz es No (242084).
+    MLM171805: [
+      {
+        id: "MATERIALS",
+        label: "Materiales",
+        required: true,
+        values: [
+          { value_id: "4086949", value_name: "Acero inoxidable" },
+          { value_id: "1258137", value_name: "Acrílico" },
+          { value_id: "2748301", value_name: "Aluminio" },
+          { value_id: "4327467", value_name: "Bambú" },
+          { value_id: "2282603", value_name: "Cerámica" },
+          { value_id: "2431883", value_name: "Hierro" },
+          { value_id: "2431881", value_name: "Madera" },
+          { value_id: "112648", value_name: "Metal" },
+          { value_id: "2748302", value_name: "Plástico" },
+          { value_id: "2957316", value_name: "Ratán" },
+          { value_id: "2469707", value_name: "Tela" },
+          { value_id: "2431731", value_name: "Vidrio" },
+        ],
+      },
+      {
+        id: "INCLUDES_BULBS",
+        label: "Incluye focos",
+        required: true,
+        values: [
+          { value_id: "242084", value_name: "No" },
+          { value_id: "242085", value_name: "Sí" },
         ],
       },
     ],

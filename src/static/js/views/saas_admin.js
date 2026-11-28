@@ -114,6 +114,16 @@ export async function renderSaaSAdmin(container) {
       cachedTenants = await api.get('/saas/admin/tenants');
       renderTenants(cachedTenants);
     } catch (err) {
+      // Fix 17 (2026-11-28): los endpoints /saas/admin/* son solo para
+      // Propietario de Plataforma / Administrador SaaS. Un company_admin
+      // recibe 403 y antes el panel se quedaba en "Cargando..." para
+      // siempre; ahora se muestra el motivo en el propio panel.
+      if (String(err.message || '').includes('Acceso denegado')) {
+        const grid = document.getElementById('saas-plans-grid');
+        if (grid) grid.innerHTML = '<div class="p-8 text-center text-amber-700 bg-amber-50 rounded-xl border border-amber-200">Acceso restringido: este panel es solo para administradores de la plataforma SaaS. Tu usuario es administrador de empresa; usa tu suscripción desde tu empresa.</div>';
+        const tbody = document.getElementById('tenants-tbody');
+        if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-amber-700">Acceso restringido: solo administradores de la plataforma SaaS.</td></tr>';
+      }
       showToast('Error cargando información del SaaS: ' + err.message, 'error');
     }
   }

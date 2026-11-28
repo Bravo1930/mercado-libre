@@ -36,14 +36,27 @@ class BaseRepository(Generic[ModelType]):
         session: AsyncSession,
         params: PaginationParams,
         *filters: Any,
+        options: list[Any] | None = None,
     ) -> Page[ModelType]:
-        """Consulta entidades con filtros dinámicos y paginación LIMIT/OFFSET."""
+        """Consulta entidades con filtros dinámicos y paginación LIMIT/OFFSET.
+
+        Fix 17 (2026-11-28): se acepta ``options`` (p. ej. selectinload de
+        relaciones) porque los listados de transferencias y conteos de
+        almacén lo pasaban y el método lo rechazaba con TypeError
+        ("get_paginated() got an unexpected keyword argument 'options'"),
+        lo que dejaba esas dos vistas en 500.
+        """
         stmt = select(self.model)
         for f in filters:
             if f is not None:
                 stmt = stmt.where(f)
 
-        if params.sort_by and hasattr(self.model, params.sort_by):
+        if options:
+            stmt = stmt.options(*options)
+
+        # isinstance(): PaginationParams usa Query() como valores por defecto,
+        # así que construido fuera de FastAPI sort_by puede no ser un str.
+        if isinstance(params.sort_by, str) and params.sort_by and hasattr(self.model, params.sort_by):
             column = getattr(self.model, params.sort_by)
             stmt = stmt.order_by(column.desc() if params.sort_order == "desc" else column.asc())
         elif hasattr(self.model, "created_at"):

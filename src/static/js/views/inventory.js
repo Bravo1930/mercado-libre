@@ -22,6 +22,10 @@ export function renderInventoryView() {
   let currentPage = 1;
   let selectedWarehouseId = "";
   let searchSku = "";
+  // Fix 17 (2026-11-28): total de registros de inventario según la API;
+  // sirve para no afirmar que "todo está en rango óptimo" cuando en
+  // realidad no hay ningún registro que evaluar.
+  let totalInventoryRecords = 0;
 
   container.innerHTML = `
     <!-- Encabezado de Sección -->
@@ -242,6 +246,10 @@ export function renderInventoryView() {
 
       const data = await api.get("/inventory", queryParams);
       const items = data.items || [];
+      // Fix 17 (2026-11-28): la API paginada devuelve total_items (no
+      // "total"); se guarda para el pie de paginación y para el panel de
+      // alertas.
+      totalInventoryRecords = data.total_items ?? 0;
 
       // Calcular totales para KPIs
       let totalPhysical = 0;
@@ -343,7 +351,10 @@ export function renderInventoryView() {
       }
 
       const infoEl = container.querySelector("#inv-pagination-info");
-      if (infoEl) infoEl.textContent = `Página ${data.page} de ${data.pages || 1} (${data.total} registros)`;
+      // Fix 17 (2026-11-28): la API paginada devuelve total_pages y
+      // total_items (src/core/pagination.py); data.pages y data.total no
+      // existen, por eso el pie decía "Página 1 de 1 (undefined registros)".
+      if (infoEl) infoEl.textContent = `Página ${data.page} de ${data.total_pages || 1} (${data.total_items ?? 0} registros)`;
 
       if (btnPrev) btnPrev.disabled = !data.has_prev;
       if (btnNext) btnNext.disabled = !data.has_next;
@@ -375,7 +386,7 @@ export function renderInventoryView() {
 
       const variants = [];
       products.forEach(p => {
-        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.title }));
+        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.name }));
       });
 
       if (variants.length === 0) {
@@ -610,11 +621,15 @@ export function renderInventoryView() {
               Productos que requieren atención inmediata por agotamiento, stock crítico o saturación.
             </p>
 
-            ${alerts.length === 0 ? `
+            ${alerts.length === 0 ? (totalInventoryRecords === 0 ? `
+              <div class="py-8 text-center text-slate-400 text-xs">
+                Sin registros de inventario para evaluar. Registra un almacén y realiza un ajuste de entrada para inicializar existencias; las alertas aparecerán cuando haya stock que vigilar.
+              </div>
+            ` : `
               <div class="py-8 text-center text-slate-400 text-xs">
                 🎉 No hay alertas activas. Todos los niveles de stock se encuentran en rango óptimo.
               </div>
-            ` : `
+            `) : `
               <div class="table-container max-h-96 overflow-y-auto">
                 <table class="w-full text-left text-xs border-collapse">
                   <thead>
@@ -664,7 +679,7 @@ export function renderInventoryView() {
       const products = prodRes.items || [];
       const variants = [];
       products.forEach(p => {
-        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.title }));
+        (p.variants || []).forEach(v => variants.push({ ...v, prodTitle: p.name }));
       });
 
       if (variants.length === 0) {

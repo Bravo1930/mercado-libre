@@ -233,11 +233,15 @@ export async function renderAutomations(container) {
 
 async function loadAutomationData() {
   try {
+    // Fix 17 (2026-11-28): las rutas van SIN el prefijo /api/v1 porque el
+    // cliente api.js ya lo antepone (BASE_URL). Con el prefijo duplicado
+    // las llamadas iban a /api/v1/api/v1/automation/... y devolvían 404,
+    // así que el panel se quedaba en "Cargando..." para siempre.
     const [cfg, stats, rules, execs] = await Promise.all([
-      api.get('/api/v1/automation/config'),
-      api.get('/api/v1/automation/stats'),
-      api.get('/api/v1/automation/rules'),
-      api.get('/api/v1/automation/executions?limit=30'),
+      api.get('/automation/config'),
+      api.get('/automation/stats'),
+      api.get('/automation/rules'),
+      api.get('/automation/executions?limit=30'),
     ]);
 
     automationConfig = cfg;
@@ -535,7 +539,7 @@ function bindEvents(container) {
     killSwitch.addEventListener('change', async (e) => {
       try {
         const isActive = e.target.checked;
-        await api.put('/api/v1/automation/config', { is_engine_active: isActive });
+        await api.put('/automation/config', { is_engine_active: isActive });
         showToast(isActive ? 'Motor global ACTIVADO' : 'Motor global PAUSADO (Kill Switch)', isActive ? 'success' : 'warning');
         await loadAutomationData();
       } catch (err) {
@@ -554,7 +558,7 @@ function bindEvents(container) {
         selects.forEach((sel) => {
           modes[sel.dataset.module] = sel.value;
         });
-        await api.put('/api/v1/automation/config', { module_modes: modes });
+        await api.put('/automation/config', { module_modes: modes });
         showToast('Modalidades de módulos guardadas exitosamente', 'success');
         await loadAutomationData();
       } catch (err) {
@@ -602,7 +606,7 @@ function bindEvents(container) {
           },
         };
 
-        await api.post('/api/v1/automation/rules', payload);
+        await api.post('/automation/rules', payload);
         showToast('Regla ECA creada exitosamente', 'success');
         modal.classList.add('hidden');
         formRule.reset();
@@ -620,7 +624,7 @@ function bindEvents(container) {
     if (btnExec) {
       const ruleId = btnExec.dataset.ruleId;
       try {
-        await api.post(`/api/v1/automation/rules/${ruleId}/execute`, {});
+        await api.post(`/automation/rules/${ruleId}/execute`, {});
         showToast('Regla ejecutada manualmente con éxito', 'success');
         await loadAutomationData();
       } catch (err) {
@@ -634,7 +638,7 @@ function bindEvents(container) {
     if (btnResetCB) {
       const ruleId = btnResetCB.dataset.ruleId;
       try {
-        await api.post(`/api/v1/automation/rules/${ruleId}/reset-circuit-breaker`, {});
+        await api.post(`/automation/rules/${ruleId}/reset-circuit-breaker`, {});
         showToast('Circuit Breaker reactivado para la regla', 'success');
         await loadAutomationData();
       } catch (err) {
@@ -648,7 +652,7 @@ function bindEvents(container) {
     if (btnApprove) {
       const execId = btnApprove.dataset.execId;
       try {
-        await api.post(`/api/v1/automation/executions/${execId}/approve`, { action: 'approve' });
+        await api.post(`/automation/executions/${execId}/approve`, { action: 'approve' });
         showToast('Acción autorizada y ejecutada exitosamente', 'success');
         await loadAutomationData();
       } catch (err) {
@@ -662,7 +666,7 @@ function bindEvents(container) {
     if (btnReject) {
       const execId = btnReject.dataset.execId;
       try {
-        await api.post(`/api/v1/automation/executions/${execId}/reject`, { action: 'reject', notes: 'Rechazado desde panel' });
+        await api.post(`/automation/executions/${execId}/reject`, { action: 'reject', notes: 'Rechazado desde panel' });
         showToast('Acción rechazada y descartada', 'info');
         await loadAutomationData();
       } catch (err) {
@@ -677,7 +681,7 @@ function bindEvents(container) {
       const execId = btnRollback.dataset.execId;
       if (!confirm('¿Confirma que desea revertir esta acción compensatoria?')) return;
       try {
-        const res = await api.post(`/api/v1/automation/executions/${execId}/rollback`, {});
+        const res = await api.post(`/automation/executions/${execId}/rollback`, {});
         showToast(res.message || 'Acción revertida exitosamente', 'success');
         await loadAutomationData();
       } catch (err) {
@@ -692,7 +696,7 @@ function bindEvents(container) {
       const ruleId = btnDelete.dataset.ruleId;
       if (!confirm('¿Está seguro de eliminar esta regla?')) return;
       try {
-        await api.delete(`/api/v1/automation/rules/${ruleId}`);
+        await api.delete(`/automation/rules/${ruleId}`);
         showToast('Regla eliminada', 'info');
         await loadAutomationData();
       } catch (err) {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 from uuid import UUID
@@ -401,7 +402,8 @@ async def receive_meli_webhook(
 ) -> WebhookIngestResponse:
     """Recibe notificaciones de Mercado Libre, valida firma/idempotencia y responde HTTP 200 inmediato."""
     try:
-        payload = await request.json()
+        raw_body = await request.body()
+        payload = json.loads(raw_body.decode("utf-8"))
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Cuerpo JSON de webhook inválido") from exc
 
@@ -415,6 +417,7 @@ async def receive_meli_webhook(
             x_signature=request.headers.get("x-signature"),
             x_request_id=request.headers.get("x-request-id"),
             query_data_id=request.query_params.get("data.id"),
+            raw_body=raw_body,
         )
         await db.commit()
     except MeliAuthException as exc:
