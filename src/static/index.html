@@ -41,7 +41,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Estilos Custom del ERP -->
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/styles.css?v=fix20-20261128">
 </head>
 <body class="h-full antialiased font-sans bg-slate-50 text-slate-800">
   <!-- Contenedor Raíz de la Aplicación SPA -->
@@ -55,7 +55,10 @@
 
   <!-- Script Principal de la Aplicación SPA -->
   <!-- Fix 18: ?v=<BUILD_ID> (src/core/build.py) invalida el JS cacheado en
-       el navegador cuando cambia el build. Hay que subirlo en cada fix. -->
-  <script type="module" src="/static/js/app.js?v=fix19-20261128"></script>
+       el navegador cuando cambia el build. Hay que subirlo en cada fix.
+       Fix 20: el ?v= solo estaba en app.js; las vistas se importaban sin
+       versión y el navegador servía un warehouses.js viejo (pre-fix19).
+       Desde fix20 TODOS los imports JS llevan ?v=<BUILD_ID>. -->
+  <script type="module" src="/static/js/app.js?v=fix20-20261128"></script>
 </body>
 </html>

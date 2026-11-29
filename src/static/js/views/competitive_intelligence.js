@@ -4,11 +4,11 @@
  * Modo estrictamente informativo y de solo lectura (sin cambios comerciales automáticos).
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { escapeHtml, sanitizeUrl } from '../security.js';
-import { showToast } from '../components/toast.js';
-import { openModal } from '../components/modal.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { escapeHtml, sanitizeUrl } from '../security.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { openModal } from '../components/modal.js?v=fix20-20261128';
 
 const CLASSIFICATION_LABELS = {
   high_opportunity: { label: 'Alta Oportunidad', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },

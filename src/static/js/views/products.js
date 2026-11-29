@@ -5,11 +5,11 @@
  * asociación de publicaciones externas multi-cuenta y detector de duplicados.
  */
 
-import { api } from "../api.js";
-import { state } from "../state.js";
-import { icons } from "../icons.js";
-import { openModal, closeModal, showConfirmDialog } from "../components/modal.js";
-import { showToast } from "../components/toast.js";
+import { api } from "../api.js?v=fix20-20261128";
+import { state } from "../state.js?v=fix20-20261128";
+import { icons } from "../icons.js?v=fix20-20261128";
+import { openModal, closeModal, showConfirmDialog } from "../components/modal.js?v=fix20-20261128";
+import { showToast } from "../components/toast.js?v=fix20-20261128";
 
 let productsList = [];
 let categoriesList = [];

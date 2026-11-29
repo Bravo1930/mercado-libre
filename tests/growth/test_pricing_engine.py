@@ -563,7 +563,8 @@ def test_pricing_engine_ui_js_imports_and_route_registered() -> None:
     view_src = (js_root / "views" / "pricing_engine.js").read_text(encoding="utf-8")
     for match in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]", view_src):
         names = [n.strip().split(" as ")[0].strip() for n in match.group(1).split(",") if n.strip()]
-        resolved = posixpath.normpath(posixpath.join("views", match.group(2)))
+        # Fix 20: los imports llevan ?v=<BUILD_ID>; se ignora el query.
+        resolved = posixpath.normpath(posixpath.join("views", match.group(2).split("?", 1)[0]))
         assert resolved in files
         for name in names:
             assert name in files[resolved]

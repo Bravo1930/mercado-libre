@@ -80,8 +80,11 @@ def test_frontend_js_import_graph_resolves():
                 for n in match.group(1).split(",")
                 if n.strip()
             ]
+            # Fix 20 (2026-11-28): los imports llevan ?v=<BUILD_ID>; la
+            # versión es parte de la URL, no del archivo en disco.
+            spec = match.group(2).split("?", 1)[0]
             target = posixpath.normpath(
-                posixpath.join(posixpath.dirname(rel), match.group(2))
+                posixpath.join(posixpath.dirname(rel), spec)
             )
             if target not in files:
                 broken.append(f"{rel} importa de un archivo inexistente: {match.group(2)}")

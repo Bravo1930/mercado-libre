@@ -3,9 +3,9 @@
  * Permite buscar vistas de navegación, productos, órdenes y acciones rápidas con teclado.
  */
 
-import { state } from "../state.js";
-import { icons } from "../icons.js";
-import { NAV_ITEMS } from "./sidebar.js";
+import { state } from "../state.js?v=fix20-20261128";
+import { icons } from "../icons.js?v=fix20-20261128";
+import { NAV_ITEMS } from "./sidebar.js?v=fix20-20261128";
 
 let searchOverlay = null;
 

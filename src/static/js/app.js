@@ -1,47 +1,47 @@
-/* ERP BUILD: fix19-20261128 (src/core/build.py) — si este marcador NO aparece
+/* ERP BUILD: fix20-20261128 (src/core/build.py) — si este marcador NO aparece
    al descargar /static/js/app.js, el proceso en vivo sirve código viejo. */
 /**
  * Aplicación SPA Principal del ERP Mercado Libre México
  * Enrutador Hash, Guards de Autenticación, Disposición Responsiva y Coordinación de Vistas.
  */
 
-import { state } from './state.js';
-import { api } from './api.js';
-import { renderHeader } from './components/header.js';
-import { renderSidebar } from './components/sidebar.js';
-import { initSearchModal } from './components/search_modal.js';
+import { state } from './state.js?v=fix20-20261128';
+import { api } from './api.js?v=fix20-20261128';
+import { renderHeader } from './components/header.js?v=fix20-20261128';
+import { renderSidebar } from './components/sidebar.js?v=fix20-20261128';
+import { initSearchModal } from './components/search_modal.js?v=fix20-20261128';
 
 // Vistas
-import { renderLogin } from './views/login.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderGrowthDashboard } from './views/growth_dashboard.js';
-import { renderOrders } from './views/orders.js';
-import { renderProducts } from './views/products.js';
-import { renderInventory } from './views/inventory.js';
-import { renderWarehouses } from './views/warehouses.js';
-import { renderLabels } from './views/labels.js';
-import { renderShipments } from './views/shipments.js';
-import { renderPromotions } from './views/promotions.js';
-import { renderPricing } from './views/pricing.js';
-import { renderCompetitiveIntelligence } from './views/competitive_intelligence.js';
-import { renderListingOptimizer } from './views/listing_optimizer.js';
-import { renderPricingEngine } from './views/pricing_engine.js';
-import { renderSalesOpportunities } from './views/sales_opportunities.js';
-import { renderAdvertisingAnalytics } from './views/advertising_analytics.js';
-import { renderAiAgent } from './views/ai_agent.js';
-import { renderApprovalCenter } from './views/approval_center.js';
-import { renderFinances } from './views/finances.js';
-import { renderPurchases } from './views/purchases.js';
-import { renderSuppliers } from './views/suppliers.js';
-import { renderTabular } from './views/tabular.js';
-import { renderReports } from './views/reports.js';
-import { renderAI } from './views/ai.js';
-import { renderAutomations } from './views/automations.js';
-import { renderIntegrations } from './views/integrations.js';
-import { renderSecurity } from './views/security.js';
-import { renderSaaSAdmin } from './views/saas_admin.js';
-import { renderSettings } from './views/settings.js';
-import { renderProfile } from './views/profile.js';
+import { renderLogin } from './views/login.js?v=fix20-20261128';
+import { renderDashboard } from './views/dashboard.js?v=fix20-20261128';
+import { renderGrowthDashboard } from './views/growth_dashboard.js?v=fix20-20261128';
+import { renderOrders } from './views/orders.js?v=fix20-20261128';
+import { renderProducts } from './views/products.js?v=fix20-20261128';
+import { renderInventory } from './views/inventory.js?v=fix20-20261128';
+import { renderWarehouses } from './views/warehouses.js?v=fix20-20261128';
+import { renderLabels } from './views/labels.js?v=fix20-20261128';
+import { renderShipments } from './views/shipments.js?v=fix20-20261128';
+import { renderPromotions } from './views/promotions.js?v=fix20-20261128';
+import { renderPricing } from './views/pricing.js?v=fix20-20261128';
+import { renderCompetitiveIntelligence } from './views/competitive_intelligence.js?v=fix20-20261128';
+import { renderListingOptimizer } from './views/listing_optimizer.js?v=fix20-20261128';
+import { renderPricingEngine } from './views/pricing_engine.js?v=fix20-20261128';
+import { renderSalesOpportunities } from './views/sales_opportunities.js?v=fix20-20261128';
+import { renderAdvertisingAnalytics } from './views/advertising_analytics.js?v=fix20-20261128';
+import { renderAiAgent } from './views/ai_agent.js?v=fix20-20261128';
+import { renderApprovalCenter } from './views/approval_center.js?v=fix20-20261128';
+import { renderFinances } from './views/finances.js?v=fix20-20261128';
+import { renderPurchases } from './views/purchases.js?v=fix20-20261128';
+import { renderSuppliers } from './views/suppliers.js?v=fix20-20261128';
+import { renderTabular } from './views/tabular.js?v=fix20-20261128';
+import { renderReports } from './views/reports.js?v=fix20-20261128';
+import { renderAI } from './views/ai.js?v=fix20-20261128';
+import { renderAutomations } from './views/automations.js?v=fix20-20261128';
+import { renderIntegrations } from './views/integrations.js?v=fix20-20261128';
+import { renderSecurity } from './views/security.js?v=fix20-20261128';
+import { renderSaaSAdmin } from './views/saas_admin.js?v=fix20-20261128';
+import { renderSettings } from './views/settings.js?v=fix20-20261128';
+import { renderProfile } from './views/profile.js?v=fix20-20261128';
 
 const routes = {
   login: renderLogin,

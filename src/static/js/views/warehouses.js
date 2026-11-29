@@ -3,11 +3,11 @@
  * Incluye gestión de bodegas, transferencias entre almacenes y auditoría de conteos físicos cíclicos.
  */
 
-import { api } from "../api.js";
-import { state } from "../state.js";
-import { icons } from "../icons.js";
-import { openModal } from "../components/modal.js";
-import { showToast } from "../components/toast.js";
+import { api } from "../api.js?v=fix20-20261128";
+import { state } from "../state.js?v=fix20-20261128";
+import { icons } from "../icons.js?v=fix20-20261128";
+import { openModal } from "../components/modal.js?v=fix20-20261128";
+import { showToast } from "../components/toast.js?v=fix20-20261128";
 
 export function renderWarehousesView() {
   const container = document.createElement("div");
@@ -256,6 +256,12 @@ export function renderWarehousesView() {
   // ==========================================
   // PESTAÑA 2: TRANSFERENCIAS ENTRE ALMACENES
   // ==========================================
+  // Fix 20 (2026-11-28): una transferencia con origen o destino nulo (fila
+  // huérfana en la BD) tumbaba TODA la pestaña: `.slice` sobre null lanza
+  // TypeError dentro del map y el catch pinta el div rojo sin tabla
+  // (reproducido en jsdom). Se muestra "—" en vez de romper el render.
+  const shortId = (v) => (v === null || v === undefined ? "—" : String(v).slice(0, 8));
+
   async function renderTransfersTab() {
     const seq = ++viewSeq;
     contentContainer.innerHTML = `
@@ -314,7 +320,7 @@ export function renderWarehousesView() {
           <tr class="hover:bg-slate-50/80 transition-smooth">
             <td class="py-3 px-4 font-mono font-bold text-slate-900">${trf.transfer_number}</td>
             <td class="py-3 px-4 font-mono text-slate-600 text-[11px]">
-              ${trf.source_warehouse_id.slice(0, 8)}... &rarr; <span class="font-bold text-slate-800">${trf.target_warehouse_id.slice(0, 8)}...</span>
+              ${shortId(trf.source_warehouse_id)}... &rarr; <span class="font-bold text-slate-800">${shortId(trf.target_warehouse_id)}...</span>
             </td>
             <td class="py-3 px-4 text-center font-bold text-slate-800">${(trf.items || []).length}</td>
             <td class="py-3 px-4">${badge}</td>

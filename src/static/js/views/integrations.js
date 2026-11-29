@@ -4,11 +4,11 @@
  * y Monitor de Sincronización en tiempo real con Conciliación Periódica.
  */
 
-import { api } from '../api.js';
-import { state } from '../state.js';
-import { icons } from '../icons.js';
-import { showToast } from '../components/toast.js';
-import { openModal, closeModal } from '../components/modal.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { state } from '../state.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { openModal, closeModal } from '../components/modal.js?v=fix20-20261128';
 
 let meliAccounts = [];
 let monitorMetrics = null;

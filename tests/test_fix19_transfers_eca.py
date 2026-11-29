@@ -59,9 +59,9 @@ def test_automation_kpi_error_names_failed_call():
 
 
 def test_build_id_is_fix19_everywhere():
-    """El build vigente debe ser fix19 en /health, en el marcador de
+    """El build vigente debe ser fix20 en /health, en el marcador de
     app.js y en el ?v= de index.html."""
-    assert BUILD_ID.startswith("fix19-")
+    assert BUILD_ID.startswith("fix20-")
     with TestClient(app) as client:
         assert client.get("/api/v1/health").json()["build_id"] == BUILD_ID
         assert f"ERP BUILD: {BUILD_ID}" in client.get("/static/js/app.js").text

@@ -2,9 +2,9 @@
  * Centro de Operaciones de Ciberseguridad (SOC), Respaldos Cifrados y Monitoreo SIEM.
  */
 
-import { api } from '../api.js';
-import { showToast } from '../components/toast.js';
-import { escapeHtml } from '../security.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { escapeHtml } from '../security.js?v=fix20-20261128';
 
 export async function renderSecurity(container) {
   container.innerHTML = `

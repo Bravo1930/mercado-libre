@@ -5,11 +5,11 @@
  * última sincronización verificada, filtros completos, comparación de periodos y exportación CSV.
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { escapeHtml } from '../security.js';
-import { state } from '../state.js';
-import { showToast } from '../components/toast.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { escapeHtml } from '../security.js?v=fix20-20261128';
+import { state } from '../state.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
 
 const NATURE_BADGES = {
   confirmed: { label: 'Confirmado', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },

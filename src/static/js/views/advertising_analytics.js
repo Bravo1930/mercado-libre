@@ -3,10 +3,10 @@
  * Diferencia ventas atribuidas de totales, calcula ROAS/ACOS, compara periodos y exige aprobación humana.
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { escapeHtml } from '../security.js';
-import { showToast } from '../components/toast.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { escapeHtml } from '../security.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
 
 const REC_STATUS_BADGES = {
   pending_approval: { label: 'Pendiente Aprobación', cls: 'bg-amber-100 text-amber-800 border-amber-200' },

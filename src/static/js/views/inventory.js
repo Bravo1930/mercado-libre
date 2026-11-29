@@ -9,11 +9,11 @@
  * - Kardex de trazabilidad completa.
  */
 
-import { api } from "../api.js";
-import { state } from "../state.js";
-import { icons } from "../icons.js";
-import { openModal } from "../components/modal.js";
-import { showToast } from "../components/toast.js";
+import { api } from "../api.js?v=fix20-20261128";
+import { state } from "../state.js?v=fix20-20261128";
+import { icons } from "../icons.js?v=fix20-20261128";
+import { openModal } from "../components/modal.js?v=fix20-20261128";
+import { showToast } from "../components/toast.js?v=fix20-20261128";
 
 export function renderInventoryView() {
   const container = document.createElement("div");

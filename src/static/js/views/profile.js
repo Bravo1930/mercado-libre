@@ -3,11 +3,11 @@
  * Conectado con /api/v1/auth/me, /api/v1/auth/sessions, /auth/sessions/{id} y /auth/logout-all.
  */
 
-import { api } from '../api.js';
-import { state } from '../state.js';
-import { icons } from '../icons.js';
-import { showToast } from '../components/toast.js';
-import { showConfirmDialog } from '../components/modal.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { state } from '../state.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { showConfirmDialog } from '../components/modal.js?v=fix20-20261128';
 
 let activeSessions = [];
 

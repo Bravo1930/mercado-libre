@@ -567,7 +567,8 @@ def test_competitive_ui_js_imports_and_route_registered() -> None:
         src = (js_root / target_file).read_text(encoding="utf-8")
         for match in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*['\"]([^'\"]+)['\"]", src):
             names = [n.strip().split(" as ")[0].strip() for n in match.group(1).split(",") if n.strip()]
-            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(target_file), match.group(2)))
+            # Fix 20: los imports llevan ?v=<BUILD_ID>; se ignora el query.
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(target_file), match.group(2).split("?", 1)[0]))
             assert resolved in files, f"{target_file} apunta a módulo inexistente: {resolved}"
             for name in names:
                 assert name in files[resolved], f"{name} faltante en {resolved}"

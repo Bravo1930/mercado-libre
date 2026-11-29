@@ -5,10 +5,10 @@
  * ejecución verificada contra Mercado Libre y recuperación/rollback.
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { escapeHtml } from '../security.js';
-import { showToast } from '../components/toast.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { escapeHtml } from '../security.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
 
 const STATUS_BADGES = {
   pending: { label: 'Pendiente', cls: 'bg-amber-100 text-amber-800 border-amber-200' },

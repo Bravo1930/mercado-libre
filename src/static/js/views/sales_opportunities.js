@@ -3,11 +3,11 @@
  * Detecta los 10 tipos de oportunidades comerciales con evidencia real, ranking Top 20 y control de causalidad.
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { escapeHtml } from '../security.js';
-import { showToast } from '../components/toast.js';
-import { openModal, closeModal } from '../components/modal.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { escapeHtml } from '../security.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { openModal, closeModal } from '../components/modal.js?v=fix20-20261128';
 
 const CLS_BADGES = {
   oportunidad_alta: { label: 'Oportunidad Alta', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },

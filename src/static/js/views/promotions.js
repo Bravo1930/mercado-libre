@@ -3,10 +3,10 @@
  * Ofertas Relámpago, Deals del Día, Cupones y Campañas Co-financiadas.
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { showToast } from '../components/toast.js';
-import { openModal, closeModal } from '../components/modal.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { openModal, closeModal } from '../components/modal.js?v=fix20-20261128';
 
 let campaigns = [
   {

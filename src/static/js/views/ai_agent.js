@@ -4,10 +4,10 @@
  * evaluación de disponibilidad, consumo de tokens, RAG local y aprobación humana.
  */
 
-import { api } from '../api.js';
-import { icons } from '../icons.js';
-import { escapeHtml } from '../security.js';
-import { showToast } from '../components/toast.js';
+import { api } from '../api.js?v=fix20-20261128';
+import { icons } from '../icons.js?v=fix20-20261128';
+import { escapeHtml } from '../security.js?v=fix20-20261128';
+import { showToast } from '../components/toast.js?v=fix20-20261128';
 
 const AGENT_LABELS = {
   analysis_agent: '1. Agente de Análisis (Ventas/Margen/Stock)',

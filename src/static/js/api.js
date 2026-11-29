@@ -3,8 +3,8 @@
  * Inyecta tokens JWT, encabezado de aislamiento X-Company-ID y gestiona errores.
  */
 
-import { state } from "./state.js";
-import { showToast } from "./components/toast.js";
+import { state } from "./state.js?v=fix20-20261128";
+import { showToast } from "./components/toast.js?v=fix20-20261128";
 
 const BASE_URL = "/api/v1";
 
