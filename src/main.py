@@ -230,7 +230,14 @@ def create_app() -> FastAPI:
         """Sirve la aplicación de interfaz de usuario del ERP."""
         index_file = static_dir / "index.html"
         if index_file.exists():
-            return FileResponse(str(index_file))
+            # Fix 21 (2026-12-01): index.html NO pasa por NoCacheStaticFiles
+            # (solo cubre /static), así que se servía con Last-Modified y el
+            # navegador podía reutilizar un index.html viejo que apunta al
+            # ?v= del build anterior. no-store aquí también.
+            return FileResponse(
+                str(index_file),
+                headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+            )
         return JSONResponse(status_code=404, content={"error": "Frontend no disponible"})
 
     @app.get("/", tags=["Root"])
@@ -238,7 +245,11 @@ def create_app() -> FastAPI:
         accept_header = request.headers.get("accept", "")
         index_file = static_dir / "index.html"
         if "text/html" in accept_header and "*/*" not in accept_header and index_file.exists():
-            return FileResponse(str(index_file))
+            # Fix 21 (2026-12-01): igual que serve_spa, no-store.
+            return FileResponse(
+                str(index_file),
+                headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+            )
         return {
             "name": "ERP Mercado Libre México API",
             "version": "0.1.0",

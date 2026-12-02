@@ -8,10 +8,10 @@
  * - Filtros dinámicos (Preset, Fechas, Cuenta MeLi, Categoría, SKU, Estado, Comparar periodos).
  */
 
-import { api } from "../api.js?v=fix20-20261128";
-import { state } from "../state.js?v=fix20-20261128";
-import { icons } from "../icons.js?v=fix20-20261128";
-import { showToast } from "../components/toast.js?v=fix20-20261128";
+import { api } from "../api.js?v=fix21-20261201";
+import { state } from "../state.js?v=fix21-20261201";
+import { icons } from "../icons.js?v=fix21-20261201";
+import { showToast } from "../components/toast.js?v=fix21-20261201";
 
 let activeCharts = {};
 let currentFilterOptions = null;
@@ -605,14 +605,23 @@ async function loadDashboardData(root) {
     if (status) queryParams.status = status;
 
     // 3. Consultar endpoint ejecutivo
-    const data = await api.get("/dashboard/executive", queryParams);
+    // Fix 21: la respuesta puede venir nula (204) o parcial tras un fallo;
+    // normalizar a {} para que los renders con guardas pinten ceros en vez
+    // de tumbar el dashboard con un TypeError.
+    const data = (await api.get("/dashboard/executive", queryParams)) || {};
+    data.kpis = data.kpis || {};
+    data.charts = data.charts || {};
 
     // 4. Actualizar Badge de Periodo
     const pBadge = root.querySelector("#period-badge-indicator");
     if (pBadge) {
-      const pStart = new Date(data.period_start).toLocaleDateString('es-MX', { month: 'short', day: 'numeric' });
-      const pEnd = new Date(data.period_end).toLocaleDateString('es-MX', { month: 'short', day: 'numeric', year: 'numeric' });
-      pBadge.textContent = `Periodo: ${pStart} - ${pEnd}`;
+      if (data.period_start && data.period_end) {
+        const pStart = new Date(data.period_start).toLocaleDateString('es-MX', { month: 'short', day: 'numeric' });
+        const pEnd = new Date(data.period_end).toLocaleDateString('es-MX', { month: 'short', day: 'numeric', year: 'numeric' });
+        pBadge.textContent = `Periodo: ${pStart} - ${pEnd}`;
+      } else {
+        pBadge.textContent = "Periodo: —";
+      }
     }
 
     // 5. Renderizar los 15 KPIs
@@ -631,6 +640,8 @@ async function loadDashboardData(root) {
 }
 
 function populateFilterDropdowns(root, options) {
+  // Fix 21: /dashboard/filters puede devolver nulo (204).
+  if (!options) return;
   const accSelect = root.querySelector("#filter-account");
   if (accSelect && options.meli_accounts) {
     accSelect.innerHTML = `<option value="">Todas las Cuentas (${options.meli_accounts.length})</option>` +
@@ -649,6 +660,18 @@ function populateFilterDropdowns(root, options) {
 // ===========================================================================
 
 function renderKPIs(root, kpis) {
+  // Fix 21: /dashboard/executive puede devolver grupos de KPIs ausentes
+  // (respuesta parcial tras un fallo); normalizar a ceros para que un solo
+  // grupo ausente no tumbe los 15 KPIs con un TypeError.
+  kpis = kpis || {};
+  const zeroGroup = { gross_amount: 0, orders_count: 0, growth_pct: 0, total: 0, confirmed: 0, estimated: 0, overall_pct: 0, confirmed_pct: 0, estimated_pct: 0, marketplace_fees: 0, taxes_withheld: 0, shipping_costs: 0 };
+  for (const key of ["today_sales", "month_sales", "revenue", "profit", "margin", "commissions"]) {
+    kpis[key] = { ...zeroGroup, ...(kpis[key] || {}) };
+  }
+  kpis.stock = { total_physical: 0, total_available: 0, inventory_value_cogs: 0, ...(kpis.stock || {}) };
+  for (const key of ["pending_orders_count", "pending_orders_amount", "products_sold_units", "products_sold_growth_pct", "out_of_stock_count", "low_rotation_count", "active_promotions_count", "pending_shipments_count"]) {
+    if (kpis[key] === undefined || kpis[key] === null) kpis[key] = 0;
+  }
   const fmtMoney = v => `$ ${Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const fmtGrowth = g => {
     const num = Number(g || 0);
@@ -728,6 +751,14 @@ function renderAllCharts(root, charts) {
   if (typeof Chart === "undefined") {
     console.warn("Chart.js no está disponible en la ventana global.");
     return;
+  }
+
+  // Fix 21: grupos de gráficas ausentes -> series vacías en vez de
+  // TypeError al leer charts.<grupo>.labels (respuesta parcial).
+  charts = charts || {};
+  const emptySeries = { labels: [], categories: [], current_period_gross: [], previous_period_gross: [], current_year_gross: [], previous_year_gross: [], revenue: [], cogs: [], commissions: [], net_profit: [], inbound_units: [], outbound_units: [], units: [], values: [], turnover_ratio: [] };
+  for (const key of ["daily_sales", "monthly_sales", "profitability", "inventory_evolution", "top_selling", "least_selling", "commissions", "expenses", "rotation"]) {
+    charts[key] = { ...emptySeries, ...(charts[key] || {}) };
   }
 
   // Destruir instancias previas para evitar memory leaks o overlapping
@@ -1036,6 +1067,9 @@ function renderAllCharts(root, charts) {
 // ===========================================================================
 
 function renderTopTables(root, kpis) {
+  // Fix 21: kpis nulo -> tablas con "Sin datos en el periodo" en vez de
+  // TypeError al leer kpis.top_profitable_products.
+  kpis = kpis || {};
   const fmtMoney = v => `$ ${Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   // Tabla Top Rentables

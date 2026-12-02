@@ -3,10 +3,10 @@
  * Incluye selector de empresa activa, buscador global Cmd+K, centro de notificaciones y menú de perfil.
  */
 
-import { state } from "../state.js?v=fix20-20261128";
-import { icons } from "../icons.js?v=fix20-20261128";
-import { openSearchModal } from "./search_modal.js?v=fix20-20261128";
-import { openProfileModal } from "../views/profile.js?v=fix20-20261128";
+import { state } from "../state.js?v=fix21-20261201";
+import { icons } from "../icons.js?v=fix21-20261201";
+import { openSearchModal } from "./search_modal.js?v=fix21-20261201";
+import { openProfileModal } from "../views/profile.js?v=fix21-20261201";
 
 export function renderHeader() {
   const user = state.user;
@@ -228,7 +228,7 @@ export function renderHeader() {
   if (btnLogout) {
     btnLogout.addEventListener("click", async () => {
       try {
-        await import("../api.js?v=fix20-20261128").then(m => m.api.post("/auth/logout"));
+        await import("../api.js?v=fix21-20261201").then(m => m.api.post("/auth/logout"));
       } catch (err) {
         // En caso de fallo de red, se procede localmente
       }

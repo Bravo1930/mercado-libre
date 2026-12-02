@@ -10,9 +10,9 @@
  * 6. Disparo manual de eventos para pruebas de concurrencia e idempotencia.
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { icons } from '../icons.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { icons } from '../icons.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
 
 let automationConfig = null;
 let automationRules = [];

@@ -3,11 +3,11 @@
  * Simulador de escenarios, reglas por SKU, preparación, autorización humana y envío controlado a MeLi.
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { icons } from '../icons.js?v=fix20-20261128';
-import { escapeHtml } from '../security.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
-import { openModal, closeModal } from '../components/modal.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { icons } from '../icons.js?v=fix21-20261201';
+import { escapeHtml } from '../security.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
+import { openModal, closeModal } from '../components/modal.js?v=fix21-20261201';
 
 const STATUS_BADGES = {
   recommended: { label: 'Recomendado', cls: 'bg-blue-100 text-blue-800 border-blue-200' },

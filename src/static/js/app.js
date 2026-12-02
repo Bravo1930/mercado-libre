@@ -1,47 +1,48 @@
-/* ERP BUILD: fix20-20261128 (src/core/build.py) — si este marcador NO aparece
+/* ERP BUILD: fix21-20261201 (src/core/build.py) — si este marcador NO aparece
    al descargar /static/js/app.js, el proceso en vivo sirve código viejo. */
 /**
  * Aplicación SPA Principal del ERP Mercado Libre México
  * Enrutador Hash, Guards de Autenticación, Disposición Responsiva y Coordinación de Vistas.
  */
 
-import { state } from './state.js?v=fix20-20261128';
-import { api } from './api.js?v=fix20-20261128';
-import { renderHeader } from './components/header.js?v=fix20-20261128';
-import { renderSidebar } from './components/sidebar.js?v=fix20-20261128';
-import { initSearchModal } from './components/search_modal.js?v=fix20-20261128';
+import { state } from './state.js?v=fix21-20261201';
+import { api } from './api.js?v=fix21-20261201';
+import { showToast } from './components/toast.js?v=fix21-20261201';
+import { renderHeader } from './components/header.js?v=fix21-20261201';
+import { renderSidebar } from './components/sidebar.js?v=fix21-20261201';
+import { initSearchModal } from './components/search_modal.js?v=fix21-20261201';
 
 // Vistas
-import { renderLogin } from './views/login.js?v=fix20-20261128';
-import { renderDashboard } from './views/dashboard.js?v=fix20-20261128';
-import { renderGrowthDashboard } from './views/growth_dashboard.js?v=fix20-20261128';
-import { renderOrders } from './views/orders.js?v=fix20-20261128';
-import { renderProducts } from './views/products.js?v=fix20-20261128';
-import { renderInventory } from './views/inventory.js?v=fix20-20261128';
-import { renderWarehouses } from './views/warehouses.js?v=fix20-20261128';
-import { renderLabels } from './views/labels.js?v=fix20-20261128';
-import { renderShipments } from './views/shipments.js?v=fix20-20261128';
-import { renderPromotions } from './views/promotions.js?v=fix20-20261128';
-import { renderPricing } from './views/pricing.js?v=fix20-20261128';
-import { renderCompetitiveIntelligence } from './views/competitive_intelligence.js?v=fix20-20261128';
-import { renderListingOptimizer } from './views/listing_optimizer.js?v=fix20-20261128';
-import { renderPricingEngine } from './views/pricing_engine.js?v=fix20-20261128';
-import { renderSalesOpportunities } from './views/sales_opportunities.js?v=fix20-20261128';
-import { renderAdvertisingAnalytics } from './views/advertising_analytics.js?v=fix20-20261128';
-import { renderAiAgent } from './views/ai_agent.js?v=fix20-20261128';
-import { renderApprovalCenter } from './views/approval_center.js?v=fix20-20261128';
-import { renderFinances } from './views/finances.js?v=fix20-20261128';
-import { renderPurchases } from './views/purchases.js?v=fix20-20261128';
-import { renderSuppliers } from './views/suppliers.js?v=fix20-20261128';
-import { renderTabular } from './views/tabular.js?v=fix20-20261128';
-import { renderReports } from './views/reports.js?v=fix20-20261128';
-import { renderAI } from './views/ai.js?v=fix20-20261128';
-import { renderAutomations } from './views/automations.js?v=fix20-20261128';
-import { renderIntegrations } from './views/integrations.js?v=fix20-20261128';
-import { renderSecurity } from './views/security.js?v=fix20-20261128';
-import { renderSaaSAdmin } from './views/saas_admin.js?v=fix20-20261128';
-import { renderSettings } from './views/settings.js?v=fix20-20261128';
-import { renderProfile } from './views/profile.js?v=fix20-20261128';
+import { renderLogin } from './views/login.js?v=fix21-20261201';
+import { renderDashboard } from './views/dashboard.js?v=fix21-20261201';
+import { renderGrowthDashboard } from './views/growth_dashboard.js?v=fix21-20261201';
+import { renderOrders } from './views/orders.js?v=fix21-20261201';
+import { renderProducts } from './views/products.js?v=fix21-20261201';
+import { renderInventory } from './views/inventory.js?v=fix21-20261201';
+import { renderWarehouses } from './views/warehouses.js?v=fix21-20261201';
+import { renderLabels } from './views/labels.js?v=fix21-20261201';
+import { renderShipments } from './views/shipments.js?v=fix21-20261201';
+import { renderPromotions } from './views/promotions.js?v=fix21-20261201';
+import { renderPricing } from './views/pricing.js?v=fix21-20261201';
+import { renderCompetitiveIntelligence } from './views/competitive_intelligence.js?v=fix21-20261201';
+import { renderListingOptimizer } from './views/listing_optimizer.js?v=fix21-20261201';
+import { renderPricingEngine } from './views/pricing_engine.js?v=fix21-20261201';
+import { renderSalesOpportunities } from './views/sales_opportunities.js?v=fix21-20261201';
+import { renderAdvertisingAnalytics } from './views/advertising_analytics.js?v=fix21-20261201';
+import { renderAiAgent } from './views/ai_agent.js?v=fix21-20261201';
+import { renderApprovalCenter } from './views/approval_center.js?v=fix21-20261201';
+import { renderFinances } from './views/finances.js?v=fix21-20261201';
+import { renderPurchases } from './views/purchases.js?v=fix21-20261201';
+import { renderSuppliers } from './views/suppliers.js?v=fix21-20261201';
+import { renderTabular } from './views/tabular.js?v=fix21-20261201';
+import { renderReports } from './views/reports.js?v=fix21-20261201';
+import { renderAI } from './views/ai.js?v=fix21-20261201';
+import { renderAutomations } from './views/automations.js?v=fix21-20261201';
+import { renderIntegrations } from './views/integrations.js?v=fix21-20261201';
+import { renderSecurity } from './views/security.js?v=fix21-20261201';
+import { renderSaaSAdmin } from './views/saas_admin.js?v=fix21-20261201';
+import { renderSettings } from './views/settings.js?v=fix21-20261201';
+import { renderProfile } from './views/profile.js?v=fix21-20261201';
 
 const routes = {
   login: renderLogin,
@@ -76,6 +77,11 @@ const routes = {
   profile: renderProfile,
 };
 
+// Fix 21: el JS cargado trae su BUILD_ID embebido; si el proceso sirve un
+// build distinto (proceso viejo en el puerto, caché), se avisa arriba.
+// Debe coincidir con src/core/build.py BUILD_ID (el test fix21 lo exige).
+const APP_BUILD_ID = "fix21-20261201";
+
 async function initApp() {
   initSearchModal();
 
@@ -106,9 +112,38 @@ async function initApp() {
     }
   }
 
+  // Fix 21: avisar si el backend sirve un build distinto al JS cargado.
+  // Si /health falla, silencio: no es un error del usuario.
+  checkServedBuildVersion();
+
   // Escuchar cambios en la URL (Hash routing)
   window.addEventListener('hashchange', handleRouting);
   handleRouting();
+}
+
+async function checkServedBuildVersion() {
+  try {
+    const health = await api.get("/health");
+    const served = health && health.build_id;
+    if (served && served !== APP_BUILD_ID) {
+      showVersionBanner(served);
+    }
+  } catch (err) {
+    console.warn("No se pudo verificar la versión del ERP:", err);
+  }
+}
+
+function showVersionBanner(servedBuildId) {
+  if (document.getElementById("erp-version-banner")) return;
+  const banner = document.createElement("div");
+  banner.id = "erp-version-banner";
+  banner.className = "sticky top-0 z-50 flex items-center justify-center gap-3 bg-amber-100 border-b border-amber-300 text-amber-900 px-4 py-2 text-sm font-semibold";
+  banner.innerHTML = `
+    <span>Hay una versión nueva del ERP: recarga la página</span>
+    <button id="erp-version-reload" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">Recargar</button>
+  `;
+  document.body.prepend(banner);
+  document.getElementById("erp-version-reload")?.addEventListener("click", () => window.location.reload());
 }
 
 function getRouteFromHash() {
@@ -134,6 +169,32 @@ function handleRouting() {
   loadView(route);
 }
 
+// Fix 21: si la vista falla al montar (sync o async), mostrar toast + panel
+// de error en el contenedor en vez de dejar el spinner "Cargando módulo..."
+// pegado (ese era el síntoma del fix 19/20 en vivo).
+function showViewError(container, route, err) {
+  console.error(`Error al cargar la vista "${route}":`, err);
+  showToast("No se pudo cargar el módulo: " + (err.message || err), "error");
+  container.innerHTML = `
+    <div class="p-6 bg-red-50 border border-red-200 rounded-xl text-sm text-red-900">
+      <p class="font-bold mb-1">No se pudo cargar este módulo.</p>
+      <p class="text-xs">${err.message || err}</p>
+      <p class="text-xs mt-2 text-red-700">Recarga la página; si el error persiste, avisa al administrador.</p>
+    </div>
+  `;
+}
+
+function safeRender(renderViewFn, container, route) {
+  try {
+    const result = renderViewFn(container);
+    if (result && typeof result.catch === "function") {
+      result.catch((err) => showViewError(container, route, err));
+    }
+  } catch (err) {
+    showViewError(container, route, err);
+  }
+}
+
 function loadView(route) {
   const appRoot = document.getElementById('app-root');
   if (!appRoot) return;
@@ -143,7 +204,7 @@ function loadView(route) {
   if (route === 'login') {
     appRoot.innerHTML = '<div id="login-container"></div>';
     const container = document.getElementById('login-container');
-    renderViewFn(container);
+    safeRender(renderViewFn, container, route);
     return;
   }
 
@@ -189,7 +250,7 @@ function loadView(route) {
         <span>Cargando módulo...</span>
       </div>
     `;
-    renderViewFn(viewContainer);
+    safeRender(renderViewFn, viewContainer, route);
   }
 }
 

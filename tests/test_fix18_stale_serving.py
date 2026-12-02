@@ -42,10 +42,10 @@ def test_health_includes_build_id():
     with TestClient(app) as client:
         data = client.get("/api/v1/health").json()
     assert data["build_id"] == BUILD_ID
-    # Fix 20: el build vigente es fix20 (antes fix19); el resto del test
+    # Fix 21: el build vigente es fix21 (antes fix20); el resto del test
     # sigue valiendo igual: el build debe ser visible y coincidir en los
     # tres sitios (health, marcador de app.js, ?v= de index.html).
-    assert BUILD_ID.startswith("fix20-")
+    assert BUILD_ID.startswith("fix21-")
 
 
 def test_served_app_js_contains_build_marker():

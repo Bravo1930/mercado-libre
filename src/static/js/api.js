@@ -3,15 +3,14 @@
  * Inyecta tokens JWT, encabezado de aislamiento X-Company-ID y gestiona errores.
  */
 
-import { state } from "./state.js?v=fix20-20261128";
-import { showToast } from "./components/toast.js?v=fix20-20261128";
+import { state } from "./state.js?v=fix21-20261201";
+import { showToast } from "./components/toast.js?v=fix21-20261201";
 
 const BASE_URL = "/api/v1";
 
 class ApiClient {
   async request(endpoint, options = {}) {
     const url = new URL(`${BASE_URL}${endpoint}`, window.location.origin);
-    
     // Si hay parámetros query en options.params, agregarlos a la URL
     if (options.params) {
       Object.entries(options.params).forEach(([key, val]) => {
@@ -38,10 +37,17 @@ class ApiClient {
       headers["X-Company-ID"] = compId;
     }
 
+    // Fix 21: timeout de 30 s por petición; sin él un backend colgado deja
+    // el spinner pegado para siempre. El AbortError se convierte en un
+    // mensaje claro en español; el manejo de 401 no cambia.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
     try {
       const response = await fetch(url.toString(), {
         ...options,
         headers,
+        signal: controller.signal,
       });
 
       // Manejo de sesión expirada o token revocado
@@ -76,10 +82,15 @@ class ApiClient {
 
       return await response.json();
     } catch (err) {
+      if (err.name === "AbortError") {
+        throw new Error("Tiempo de espera agotado (30 s), inténtalo de nuevo");
+      }
       if (err.message !== "UNAUTHORIZED") {
         console.error(`[API ERROR] ${options.method || "GET"} ${endpoint}:`, err);
       }
       throw err;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -110,11 +121,16 @@ class ApiClient {
     const compId = state.currentCompany ? (state.currentCompany.id || state.currentCompany.company_id) : null;
     if (compId) headers["X-Company-ID"] = compId;
 
+    // Fix 21: timeout de 30 s (igual que request()).
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
     try {
       const response = await fetch(url.toString(), {
         method: "POST",
         body: formData,
         headers,
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -128,8 +144,13 @@ class ApiClient {
       }
       return await response.json();
     } catch (err) {
+      if (err.name === "AbortError") {
+        throw new Error("Tiempo de espera agotado (30 s), inténtalo de nuevo");
+      }
       console.error(`[API UPLOAD ERROR] ${endpoint}:`, err);
       throw err;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -140,10 +161,15 @@ class ApiClient {
     const compId = state.currentCompany ? (state.currentCompany.id || state.currentCompany.company_id) : null;
     if (compId) headers["X-Company-ID"] = compId;
 
+    // Fix 21: timeout de 30 s (igual que request()).
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
     try {
       const response = await fetch(url.toString(), {
         method: "GET",
         headers,
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -151,8 +177,13 @@ class ApiClient {
       }
       return await response.blob();
     } catch (err) {
+      if (err.name === "AbortError") {
+        throw new Error("Tiempo de espera agotado (30 s), inténtalo de nuevo");
+      }
       console.error(`[API DOWNLOAD ERROR] ${endpoint}:`, err);
       throw err;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 }

@@ -44,7 +44,7 @@ def test_no_bare_js_imports():
     dinámico en header.js); un navegador con cualquiera de ellos en
     caché sirve código viejo aunque /health diga el build nuevo.
     """
-    assert BUILD_ID.startswith("fix20-")
+    assert BUILD_ID.startswith("fix21-")
     bad: list[str] = []
     for path in sorted(JS_ROOT.rglob("*.js")):
         text = path.read_text(encoding="utf-8")
@@ -85,7 +85,7 @@ def test_served_view_imports_are_versioned():
 def test_build_id_is_fix20_everywhere():
     """El build vigente debe ser fix20 en /health, en el marcador de
     app.js y en el ?v= de index.html."""
-    assert BUILD_ID.startswith("fix20-")
+    assert BUILD_ID.startswith("fix21-")
     with TestClient(app) as client:
         assert client.get("/api/v1/health").json()["build_id"] == BUILD_ID
         assert f"ERP BUILD: {BUILD_ID}" in client.get("/static/js/app.js").text

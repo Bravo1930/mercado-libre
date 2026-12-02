@@ -3,11 +3,11 @@
  * Incluye gestión de bodegas, transferencias entre almacenes y auditoría de conteos físicos cíclicos.
  */
 
-import { api } from "../api.js?v=fix20-20261128";
-import { state } from "../state.js?v=fix20-20261128";
-import { icons } from "../icons.js?v=fix20-20261128";
-import { openModal } from "../components/modal.js?v=fix20-20261128";
-import { showToast } from "../components/toast.js?v=fix20-20261128";
+import { api } from "../api.js?v=fix21-20261201";
+import { state } from "../state.js?v=fix21-20261201";
+import { icons } from "../icons.js?v=fix21-20261201";
+import { openModal } from "../components/modal.js?v=fix21-20261201";
+import { showToast } from "../components/toast.js?v=fix21-20261201";
 
 export function renderWarehousesView() {
   const container = document.createElement("div");
@@ -456,7 +456,7 @@ export function renderWarehousesView() {
               ${(trf.items || []).map((it, idx) => `
                 <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
                   <div class="text-xs">
-                    <span class="font-mono font-bold text-slate-800">Variante: ${it.variant_id.slice(0, 8)}...</span>
+                    <span class="font-mono font-bold text-slate-800">Variante: ${shortId(it.variant_id)}...</span>
                     <p class="text-slate-500">Cantidad enviada: <span class="font-bold">${it.quantity_sent}</span> u.</p>
                   </div>
                   <div>

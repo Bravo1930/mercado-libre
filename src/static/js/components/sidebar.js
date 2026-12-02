@@ -3,8 +3,8 @@
  * Soporta modo colapsado en escritorio y drawer off-canvas en tablet/móvil.
  */
 
-import { state } from "../state.js?v=fix20-20261128";
-import { icons } from "../icons.js?v=fix20-20261128";
+import { state } from "../state.js?v=fix21-20261201";
+import { icons } from "../icons.js?v=fix21-20261201";
 
 export const NAV_ITEMS = [
   { id: "dashboard", label: "Inicio", icon: "home" },

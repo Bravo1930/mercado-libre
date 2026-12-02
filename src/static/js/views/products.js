@@ -5,11 +5,11 @@
  * asociación de publicaciones externas multi-cuenta y detector de duplicados.
  */
 
-import { api } from "../api.js?v=fix20-20261128";
-import { state } from "../state.js?v=fix20-20261128";
-import { icons } from "../icons.js?v=fix20-20261128";
-import { openModal, closeModal, showConfirmDialog } from "../components/modal.js?v=fix20-20261128";
-import { showToast } from "../components/toast.js?v=fix20-20261128";
+import { api } from "../api.js?v=fix21-20261201";
+import { state } from "../state.js?v=fix21-20261201";
+import { icons } from "../icons.js?v=fix21-20261201";
+import { openModal, closeModal, showConfirmDialog } from "../components/modal.js?v=fix21-20261201";
+import { showToast } from "../components/toast.js?v=fix21-20261201";
 
 let productsList = [];
 let categoriesList = [];
@@ -1032,10 +1032,33 @@ async function openPublishModal(product) {
   const CATEGORY_ID_BY_NAME = {
     "lámparas": "MLM171805",
     "lámparas de pared": "MLM171805",
+    // Fix 21 (2026-12-01): categorías del catálogo en uso que antes no
+    // resolvían (el campo "ID de Categoría MeLi" quedaba vacío y no
+    // aparecían los atributos requeridos). Nombres oficiales de MeLi o
+    // nombres de categoría usados en el ERP. MLM126793, MLM1714,
+    // MLM62528 y MLM171885 quedan fuera: no hay un nombre de categoría
+    // verificado en el código para ellos; añadirlos solo con el nombre
+    // oficial de MeLi confirmado (GET /categories/<id>).
+    "bocinas": "MLM59800",
+    "bocinas portátiles": "MLM59800",
+    "cargadores": "MLM429747",
+    "cargadores para celulares": "MLM429747",
+    "cargadores de dispositivos móviles": "MLM429747",
+    "cables": "MLM5107",
+    "audífonos": "MLM7533",
+    "micrófonos": "MLM438480",
   };
+  // Fix 21: si no hay categoría utilizable, el campo muestra el SKU como
+  // referencia visible (NO es una categoría válida: el submit lo rechaza
+  // si no empieza por MLM). Antes quedaba vacío y no era obvio que la
+  // categoría faltaba.
+  const skuFallback = product.variants?.[0]?.sku || "";
   const resolvedCategoryId = product.category_code
     || CATEGORY_ID_BY_NAME[(product.category || "").trim().toLowerCase()]
-    || "";
+    || skuFallback;
+  const categoryIsSkuFallback = !product.category_code
+    && !CATEGORY_ID_BY_NAME[(product.category || "").trim().toLowerCase()]
+    && !!skuFallback;
 
   const content = `
     <form id="meli-publish-form" class="space-y-4">
@@ -1075,7 +1098,7 @@ async function openPublishModal(product) {
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">ID de Categoría MeLi *</label>
           <input type="text" id="publish-category-id" class="input-field text-sm font-mono" placeholder="MLM..." value="${(resolvedCategoryId || "").replace(/"/g, "&quot;")}" required />
-          <div class="text-[11px] text-slate-400 mt-1">Se obtiene del predictor de categorías de MeLi con el título del producto.</div>
+          <div class="text-[11px] text-slate-400 mt-1">${categoryIsSkuFallback ? "Sin categoría MeLi conocida: se muestra el SKU como referencia; sustitúyelo por el ID de categoría MeLi (MLM...) antes de publicar." : "Se obtiene del predictor de categorías de MeLi con el título del producto."}</div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Precio (MXN) *</label>
@@ -1214,6 +1237,46 @@ async function openPublishModal(product) {
         ],
       },
     ],
+    // Fix 21 (2026-12-01): MLM438480 (Micrófonos) exige OUTPUT_CONNECTORS
+    // ("The attributes [OUTPUT_CONNECTORS] are required..."): sin él el
+    // micrófono CON.LBM22 no se puede publicar. El micrófono es USB con
+    // USB-C + Jack 3.5 mm; el atributo es multivalor en MeLi pero el
+    // diálogo envía un solo valor (válido), igual que MATERIALS en
+    // MLM171805: se elige USB-C (su conector principal). Los value_id se
+    // reutilizan de OUTPUT_CONNECTOR (MLM5107, mismo vocabulario de
+    // conectores ya en este archivo); si MeLi los rechaza, tomar los
+    // oficiales de GET /categories/MLM438480/attributes.
+    MLM438480: [
+      {
+        id: "OUTPUT_CONNECTORS",
+        label: "Conectores de salida",
+        required: true,
+        values: [
+          { value_id: "6778102", value_name: "USB-C" },
+          { value_id: "9824272", value_name: "USB-A" },
+          { value_id: "10803095", value_name: "Micro-USB" },
+          { value_id: "4027343", value_name: "USB-B" },
+          { value_id: "16485475", value_name: "Mini USB" },
+        ],
+      },
+    ],
+    // Fix 21 (2026-12-01): MLM171885 (Tiras LED) exige INCLUDES_POWER_SUPPLY
+    // ("Incluye fuente de alimentación"): sin él la tira LED.89.5M no se
+    // puede publicar. Booleano Sí/No con los mismos value_id que
+    // INCLUDES_BULBS (242084 No / 242085 Sí), ya usados en este archivo.
+    // NO se pre-selecciona ningún valor: la página del proveedor no
+    // indica si incluye fuente, así que el usuario elige al publicar.
+    MLM171885: [
+      {
+        id: "INCLUDES_POWER_SUPPLY",
+        label: "Incluye fuente de alimentación",
+        required: true,
+        values: [
+          { value_id: "242084", value_name: "No" },
+          { value_id: "242085", value_name: "Sí" },
+        ],
+      },
+    ],
   };
 
   // Muestra los selects de atributos requeridos solo cuando la categoría
@@ -1257,6 +1320,21 @@ async function openPublishModal(product) {
     // mensaje claro en lugar de mandar el POST y que MeLi lo rechace.
     const requiredAttrs = [];
     const categoryId = (document.getElementById("publish-category-id").value || "").trim().toUpperCase();
+    // Fix 21: el campo puede traer el SKU como referencia cuando el
+    // producto no tiene categoría conocida; nunca se manda un SKU como
+    // category_id a MeLi (respondería 400). Bloquear aquí con un mensaje
+    // claro en vez de dejar que falle el POST.
+    if (!/^MLM/.test(categoryId)) {
+      const msg = `Escribe el ID de categoría MeLi (MLM...) antes de publicar: el campo muestra el SKU como referencia porque este producto no tiene categoría conocida.`;
+      if (errBoxEarly) {
+        errBoxEarly.textContent = msg;
+        errBoxEarly.classList.remove("hidden");
+      }
+      showToast(msg, "error");
+      btn.disabled = false;
+      btn.innerHTML = "Publicar en MeLi";
+      return;
+    }
     for (const def of MELI_REQUIRED_ATTRIBUTES[categoryId] || []) {
       const select = document.getElementById(`publish-attr-${def.id}`);
       const valueId = select?.value || "";

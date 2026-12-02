@@ -11,9 +11,9 @@
  * 7. Optimizador de Títulos y SEO MeLi (herramienta complementaria).
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { icons } from '../icons.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { icons } from '../icons.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
 
 let activeConversationId = null;
 let aiSettings = null;

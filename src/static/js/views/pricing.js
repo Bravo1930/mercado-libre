@@ -3,10 +3,10 @@
  * Cálculo matemático de comisiones, costos de envío, retenciones fiscales y margen neto en mano.
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { icons } from '../icons.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
-import { openModal, closeModal } from '../components/modal.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { icons } from '../icons.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
+import { openModal, closeModal } from '../components/modal.js?v=fix21-20261201';
 
 let productsList = [];
 let meliAccountsList = [];

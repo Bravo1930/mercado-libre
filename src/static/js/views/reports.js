@@ -3,10 +3,10 @@
  * Generación con codificación UTF-8 BOM para apertura directa en Microsoft Excel sin corrupción de caracteres.
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { state } from '../state.js?v=fix20-20261128';
-import { icons } from '../icons.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { state } from '../state.js?v=fix21-20261201';
+import { icons } from '../icons.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
 
 export async function renderReports(container) {
   container.innerHTML = `

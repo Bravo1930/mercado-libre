@@ -3,7 +3,7 @@
  * Maneja foco, cierre por ESC y clic fuera del diálogo.
  */
 
-import { icons } from "../icons.js?v=fix20-20261128";
+import { icons } from "../icons.js?v=fix21-20261201";
 
 let activeModal = null;
 

@@ -3,7 +3,7 @@
  * Soporta tipos: success, error, warning, info.
  */
 
-import { icons } from "../icons.js?v=fix20-20261128";
+import { icons } from "../icons.js?v=fix21-20261201";
 
 export function showToast(message, type = "info", duration = 4000) {
   let container = document.getElementById("toast-container");

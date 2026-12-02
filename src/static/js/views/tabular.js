@@ -12,11 +12,11 @@
  * Exportación CSV/XLSX, Historial de cambios, Auto-actualización y Sincronización Google Sheets / Excel.
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { state } from '../state.js?v=fix20-20261128';
-import { icons } from '../icons.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
-import { openModal, closeModal } from '../components/modal.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { state } from '../state.js?v=fix21-20261201';
+import { icons } from '../icons.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
+import { openModal, closeModal } from '../components/modal.js?v=fix21-20261201';
 
 export const TABULAR_VIEWS = [
   { id: 'sales', label: '1. Ventas', icon: 'orders' },

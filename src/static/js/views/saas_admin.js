@@ -3,9 +3,9 @@
  * Control de Suscripciones, Métricas de Negocio (MRR, ARR, Churn), Facturación y Límites.
  */
 
-import { api } from '../api.js?v=fix20-20261128';
-import { showToast } from '../components/toast.js?v=fix20-20261128';
-import { escapeHtml } from '../security.js?v=fix20-20261128';
+import { api } from '../api.js?v=fix21-20261201';
+import { showToast } from '../components/toast.js?v=fix21-20261201';
+import { escapeHtml } from '../security.js?v=fix21-20261201';
 
 export async function renderSaaSAdmin(container) {
   container.innerHTML = `
