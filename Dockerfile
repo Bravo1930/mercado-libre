@@ -60,6 +60,7 @@ RUN mkdir -p /app/storage/labels /app/storage/exports /app/storage/imports /app/
 COPY --chown=erpuser:erpgroup src/ /app/src/
 COPY --chown=erpuser:erpgroup scripts/ /app/scripts/
 COPY --chown=erpuser:erpgroup pyproject.toml README.md /app/
+COPY --chown=erpuser:erpgroup config/ /app/config/
 
 # Cambiar a usuario no root
 USER erpuser
