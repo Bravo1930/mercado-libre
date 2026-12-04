@@ -24,7 +24,7 @@ COPY pyproject.toml README.md ./
 
 # Instalar dependencias en un entorno virtual aislado
 ENV UV_PROJECT_ENVIRONMENT="/opt/venv"
-RUN uv venv /opt/venv && uv pip install --no-cache -r pyproject.toml
+RUN uv venv /opt/venv && uv pip install --python /opt/venv/bin/python --no-cache -r pyproject.toml
 
 # STAGE 2: Runtime
 FROM python:3.13-slim-bookworm AS runtime
