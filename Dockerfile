@@ -61,6 +61,8 @@ COPY --chown=erpuser:erpgroup src/ /app/src/
 COPY --chown=erpuser:erpgroup scripts/ /app/scripts/
 COPY --chown=erpuser:erpgroup pyproject.toml README.md /app/
 COPY --chown=erpuser:erpgroup config/ /app/config/
+COPY --chown=erpuser:erpgroup alembic.ini /app/alembic.ini
+COPY --chown=erpuser:erpgroup alembic/ /app/alembic/
 
 # Cambiar a usuario no root
 USER erpuser
